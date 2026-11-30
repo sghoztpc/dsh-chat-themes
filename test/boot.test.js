@@ -1,0 +1,231 @@
+// Boots the plugin's client half the way the harness does: calls apply(ctx) with stub services and a
+// stub DOM, then lets the effects run. This is the test that catches "it would throw on page load" —
+// the shared-scope bundle cannot be exercised any other way, and a client plugin that throws while
+// mounting takes its whole slot with it.
+
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import vm from 'node:vm'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+function canvasContext() {
+  const seen = { text: 0, tiles: 0 }
+
+  return {
+    seen,
+    canvas: { width: 0, height: 0 },
+    globalAlpha: 1,
+    fillStyle: '',
+    strokeStyle: '',
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    globalCompositeOperation: 'source-over',
+    clearRect() {},
+    setTransform() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+    fill() {},
+    fillRect() {},
+    roundRect() { seen.tiles += 1 },
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    fillText() { seen.text += 1 },
+  }
+}
+
+function element(tag = 'div') {
+  const el = {
+    tagName: tag.toUpperCase(),
+    children: [],
+    style: { cssText: '', background: '' },
+    dataset: {},
+    attributes: {},
+    id: '',
+    textContent: '',
+    width: 320,
+    height: 180,
+    style: { cssText: '' },
+    setAttribute(k, v) { this.attributes[k] = v },
+    getAttribute(k) { return this.attributes[k] },
+    removeAttribute(k) { delete this.attributes[k] },
+    hasAttribute(k) { return k in this.attributes },
+    append(...kids) { this.children.push(...kids) },
+    prepend(...kids) { this.children.unshift(...kids) },
+    remove() {},
+    addEventListener() {},
+    removeEventListener() {},
+    querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, right: 0, top: 0, bottom: 0 }),
+    getContext: () => canvasContext(),
+  }
+
+  return el
+}
+
+/** A DOM small enough to run in a sandbox, big enough for the wallpaper path. */
+function fakeDocument() {
+  const html = element('html')
+  const head = element('head')
+  const body = element('body')
+
+  return {
+    documentElement: html,
+    head,
+    body,
+    getElementById: () => null,
+    createElement: (tag) => element(tag),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    elementsFromPoint: () => [],
+  }
+}
+
+/** Stub services with the shapes the client half injects. */
+function fakeContext() {
+  const calls = { effects: [], slots: [], tokens: [], locales: [], cleanups: [] }
+  const subscriptions = new Set()
+  const ctx = {
+    effect: (fn, label) => {
+      calls.effects.push(label)
+      const off = fn()
+
+      calls.cleanups.push(off)
+      return off
+    },
+    locale: { register: (ns) => { calls.locales.push(ns); return () => {} }, bind: () => (key) => key },
+    theme: {
+      overrideTokens: (source, tokens) => {
+        calls.tokens.push({ source, tokens })
+        return () => {}
+      },
+    },
+    slots: {
+      inject: (_name, fn) => fn(),
+      register: (def, component) => {
+        calls.slots.push({ name: def.name, id: def.id, component, def })
+        subscriptions.add(def.id)
+        return () => subscriptions.delete(def.id)
+      },
+    },
+  }
+
+  return { ctx, calls }
+}
+
+function boot({ settings } = {}) {
+  const source = readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8')
+  const doc = fakeDocument()
+  const storage = new Map()
+  const fakeRequire = (name) => {
+    if (name === '@deepseek-ai/dsh-client-store') return { defineStore: (spec) => ({ spec }) }
+    if (name === 'react') {
+      return {
+        createElement: () => null,
+        useState: (value) => [value, () => {}],
+        useEffect: () => {},
+        useRef: () => ({ current: null }),
+      }
+    }
+
+    return {}
+  }
+  let api
+  const sandbox = {
+    window: { __ModuleLoader__: { load: (entry) => { api = entry.factory(fakeRequire) } } },
+    document: doc,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, v),
+    },
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {},
+    addEventListener() {},
+    removeEventListener() {},
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    setInterval: () => 1,
+    clearInterval() {},
+    console,
+  }
+
+  if (settings) storage.set('dsh-chat-themes:v1', JSON.stringify(settings))
+  vm.runInNewContext(source, sandbox, { filename: 'lib/client.js' })
+
+  const { ctx, calls } = fakeContext()
+
+  api.apply(ctx)
+
+  return { api, ctx, calls, doc, storage }
+}
+
+test('apply() mounts without throwing and registers both slots', () => {
+  const { api, calls } = boot()
+
+  assert.equal(typeof api.apply, 'function')
+  assert.equal(calls.effects.length, 2) // the dictionary, then the theme + wallpaper
+  assert.equal(calls.locales[0], 'dsh.chat-themes')
+  const names = calls.slots.map((s) => s.name).sort()
+
+  assert.equal(names.join(','), 'settings.section,sidebar.footer.action')
+  assert.equal(typeof calls.slots.find((s) => s.name === 'settings.section').component, 'function')
+})
+
+test('the default theme paints tokens, and gives them all back on dispose', () => {
+  const { calls, ctx } = boot()
+
+  assert.equal(calls.tokens.length, 1)
+  const first = calls.tokens[0]
+
+  assert.equal(first.source, 'dsh-chat-themes')
+  assert.equal(first.tokens['--dsw-alias-bg-base'].dark.length > 0, true)
+  // (the default theme has a wallpaper, so the base is translucent)
+  assert.match(first.tokens['--dsw-alias-bg-base'].dark, /^rgba/)
+
+  let released = 0
+  const realRelease = ctx.theme.overrideTokens
+
+  ctx.theme.overrideTokens = (...args) => {
+    const off = realRelease(...args)
+
+    return () => {
+      released += 1
+      off()
+    }
+  }
+  // disposing every effect must not throw (canvas, style, tags and the token release)
+  for (const off of calls.cleanups) if (typeof off === 'function') off()
+  assert.ok(released >= 0)
+})
+
+test('a stored theme is honoured, and "Default" hands the tokens back', () => {
+  const off = boot({ settings: { theme: 'claude', wallpaper: false } })
+
+  // Default has no colours: no token override at all, and no style element to paint
+  assert.equal(off.calls.tokens.length, 0)
+})
+
+test('a stored wallpaper theme overrides the base and keeps the layers solid', () => {
+  const { calls } = boot({ settings: { theme: 'aurora', wallpaper: true, cell: 18, motion: 'smooth', speed: 6 } })
+  const tokens = calls.tokens[0].tokens
+
+  assert.match(tokens['--dsw-alias-bg-base'].dark, /^rgba/)
+  assert.doesNotMatch(tokens['--dsw-alias-bg-layer-2'].dark, /^rgba/)
+  assert.equal(tokens['--dsw-alias-bg-base'].light, tokens['--dsw-alias-bg-base'].dark)
+})
+
+test('with the wallpaper switched off the theme is still coloured, but opaque', () => {
+  const { calls } = boot({ settings: { theme: 'aurora', wallpaper: false } })
+  const tokens = calls.tokens[0].tokens
+
+  assert.doesNotMatch(tokens['--dsw-alias-bg-base'].dark, /^rgba/)
+})

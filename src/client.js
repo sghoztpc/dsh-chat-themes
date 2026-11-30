@@ -140,7 +140,8 @@ export function apply(ctx) {
     }
 
     paintStyle(t)
-    paintTokens(walling ? t : undefined, walling)
+    // (the theme's colours always apply; `walling` only decides whether the big surfaces see through)
+    paintTokens(t, walling)
 
     if (walling) surfaces()
     if (surfacesTimer && !walling) {
