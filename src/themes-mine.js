@@ -1,0 +1,16 @@
+// The three sample themes written for DeepSeek Harness. They use upstream's own `live()` helper, so a
+// sample is shaped exactly like the twelve wallpapers in themes.js: a palette, a sky and one scene.
+//   themes.js  -> 12 wallpapers + 5 colour themes
+//   this file  -> 3 more wallpapers, scenes in src/scenes/
+
+THEMES.push(
+  live('ha-long', 'Ha Long', 'Limestone karsts in the mist, a junk boat drifting',
+    ['#0c2028', '#e3efee', '#e8b779'], 'linear-gradient(#08141f 0%, #123a44 45%, #0b2733 72%, #071a22 100%)',
+    'rgba(12, 32, 40, .6)', 'rgba(232, 183, 121, .3)'),
+  live('aurora', 'Aurora', 'A green curtain breathing over a snow ridge',
+    ['#080f18', '#e2ecf7', '#7ce0b0'], 'linear-gradient(#050a10 0%, #0a1a26 40%, #081420 70%, #050a10 100%)',
+    'rgba(8, 15, 24, .6)', 'rgba(124, 224, 176, .3)'),
+  live('valve-radio', 'Valve Radio', 'A warm old radio, its needle drifting, the bars pulsing',
+    ['#1a1410', '#f3e7d6', '#e8a35a'], 'radial-gradient(110% 90% at 22% 28%, #2f231a, #1a1410 60%, #100c09)',
+    'rgba(26, 20, 16, .65)', 'rgba(232, 163, 90, .28)'),
+);

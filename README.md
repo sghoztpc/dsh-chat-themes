@@ -1,0 +1,69 @@
+# dsh-chat-themes
+
+[**Aohkne/ai-chat-themes**](https://github.com/Aohkne/ai-chat-themes) (MIT) for the DeepSeek Harness
+web UI: **12 live ASCII wallpapers** and **5 colour themes**, ported so the scene code is the repo's
+own, plus **3 sample themes** written for the harness.
+
+The wallpaper is a fixed `<canvas>` behind the app: a faint grid of cells, one character per cell,
+rounded tiles behind the letters, characters that re-roll over time, and objects built as ASCII-art
+sprites in four shading steps with a glow. Each wallpaper carries its own sky gradient in CSS.
+
+| | |
+|---|---|
+| Wallpapers (15) | Moonlit, Clawd, Cloud Drift, Honu Lagoon, Koi Pond, Jellyfish, Lantern Night, Fireflies, Neon Rain, Sakura Dusk, Snow Cabin, Star Voyage — **and Ha Long, Aurora, Valve Radio (samples)** |
+| Colour themes (5) | Sunset Cloud, Sakura, Terminal, Night Sea, Old Paper |
+| Default | hands the harness's own colours back |
+
+## What is the repo's code and what is ours
+
+`src/upstream/` is the repo's source, unchanged apart from the two notes below:
+
+```
+upstream/core.js      the scene kit: hash, glyph, ell, drift, twinkle, sketch, shape, frame, tint…
+upstream/engine.js    draw(w) and the canvas loop (startWall/stopWall), plus the surface tagging
+upstream/themes.js    the 12 wallpaper palettes, the 5 colour themes and live()
+upstream/scenes/*.js  the 12 wallpapers
+```
+
+Two changes only: `draw()` takes an optional `w.width`/`w.height` so the settings page can paint a
+still frame into a small preview canvas, and the `data-mode` bridge plus its `MutationObserver` are
+gone (the harness owns light/dark, and every token is handed over with both values).
+
+Everything else is new, because the repo is a browser extension and this is a harness plugin:
+
+- `src/sites.js` — the adapter in place of the repo's `sites.js` (which speaks to claude.ai,
+  chatgpt.com and gemini.google.com): the harness's sidebar/composer selectors, the page CSS a
+  wallpaper needs, and `buildTokens()`, which turns a theme's palette into harness theme tokens.
+- `src/client.js` — what used to be the popup and the `chrome.storage` bridge: Settings → Chat
+  themes, the ▦ panel, the colour tokens through `ctx.theme.overrideTokens`, the canvas lifecycle.
+- `src/themes-mine.js`, `src/scenes/{ha-long,aurora,valve-radio}.js` — the three samples.
+- `tools/build.mjs` bundles `src/` into `lib/client.js` in one shared scope, the way the repo's own
+  `tools/build.mjs` does, so the vendored files need no `import`/`export` rewrites.
+
+## Settings → Chat themes
+
+Wallpaper on/off, **cell size** (14 / 18 / 22 px, and a scene may ask for a smaller maximum),
+**motion** (smooth, or cell by cell, which snaps objects to whole cells), **speed**, and the **veil**
+band behind the prompt box. Pick a theme from the grid of still frames. Saved in this browser
+(`localStorage`, key `dsh-chat-themes:v1`). With reduced motion the wallpaper paints one still frame
+and never starts the loop.
+
+Only one theme plugin at a time: this and any other plugin that sets `--dsw-*` tokens both win.
+
+## Build, test, look
+
+```
+node tools/build.mjs                      # src/ -> lib/client.js
+node --test test/*.test.js                # 14 tests
+node tools/preview.mjs                    # every wallpaper to .preview/wallpapers.png
+node tools/preview.mjs --only ha-long,aurora --width 900 --height 470 --cols 1 --cell 14
+```
+
+`tools/preview.mjs` is the only way to know a scene looks right: the tests count characters, they
+cannot see them. It needs a Chrome or Edge (`CHROME_PATH` overrides the search).
+
+## Credit
+
+Themes, engine and scenes by **Aohkne** (MIT, see `LICENSE-upstream-MIT.txt`); the idea of live ASCII
+wallpapers for an AI chat comes from a post by **Marko Vineli**. The harness port, the colour-token
+mapping and the three sample themes are ours.
