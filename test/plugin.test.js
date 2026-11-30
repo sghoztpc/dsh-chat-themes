@@ -204,6 +204,28 @@ describe('harness tokens', () => {
     }
   })
 
+  test('every token is one the harness theme provider declares', () => {
+    // (the list the running client reports through the Theme inspect provider, 2026-12-01)
+    const known = new Set([
+      '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-bg-layer-3',
+      '--dsw-alias-bg-module-platform', '--dsw-alias-bg-overlay', '--dsw-alias-border-l1', '--dsw-alias-border-l2',
+      '--dsw-alias-border-l3', '--dsw-alias-border-l4', '--dsw-alias-brand-primary', '--dsw-alias-button-info-fill',
+      '--dsw-alias-button-info-hover', '--dsw-alias-interactive-bg-active', '--dsw-alias-interactive-bg-hover',
+      '--dsw-alias-interactive-bg-hover-accent', '--dsw-alias-interactive-bg-hover-solid', '--dsw-alias-label-caption',
+      '--dsw-alias-label-dimmed', '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
+      '--dsw-alias-label-tertiary', '--dsw-alias-markdown-inline-code', '--dsw-alias-state-business-primary',
+      '--dsw-alias-state-business-tertiary', '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary',
+      '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary', '--dsw-specific-bubble',
+      '--dsw-specific-bubble-highlight', '--dsw-specific-sidebar-fill', '--dsw-specific-sidebar-nav-item-active',
+      '--dsw-specific-sidebar-nav-item-active-accent', '--dsw-specific-sidebar-nav-item-hover',
+      '--dsw-static-deepseek-200', '--dsw-static-deepseek-450', '--dsw-static-deepseek-500',
+    ])
+
+    for (const t of api.THEMES.filter((x) => x.bg)) {
+      for (const name of Object.keys(api.buildTokens(t, { wallpaper: true }))) assert.ok(known.has(name), `${t.id}: unknown token ${name}`)
+    }
+  })
+
   test('with the wallpaper off, the large surfaces are opaque', () => {
     for (const t of THEMES.filter((x) => x.bg)) {
       for (const name of ['--dsw-alias-bg-base', '--dsw-alias-bg-layer-1']) {
