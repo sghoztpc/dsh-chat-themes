@@ -22,8 +22,9 @@ const CELL_CHOICES = [14, 18, 22] // the three sizes the reference offers
 
 // The reference's own look settings (upstream engine.js: const LOOK = { motion: 'grid', speed: 4, cell: 14, veil: .4 }),
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
-// half-transparent site surfaces; a scrim does the same job for any scene, and can be turned down.
-const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: .3 }
+// half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 — the
+// reference shows the wallpaper at full strength — and is there for when text is hard to read.
+const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0 }
 
 const en = {
   nav: 'Chat themes',
@@ -372,4 +373,23 @@ export function apply(ctx) {
 
   ctx.slots.inject('settings.section', () =>
     ctx.slots.register(slotEntry('settings.section', { id: PANEL_ID, order: 7 }), ChatThemesPage))
+
+  // Typing /theme in the composer and pressing Enter opens the picker panel, the way the reference
+  // does it from the composer. The shell's own slash-command popup is used, so there is nothing to
+  // paint here; if this build has no commandUi service the plugin keeps working without it.
+  ctx.effect(() => {
+    const commandUi = (() => { try { return ctx.get('commandUi') } catch { return undefined } })()
+    const layout = (() => { try { return ctx.get('layout') } catch { return undefined } })()
+
+    if (typeof commandUi?.register !== 'function' || typeof layout?.selectPanel !== 'function') return () => {}
+    const dispose = commandUi.register({
+      name: 'theme',
+      label: () => 'Chat themes',
+      description: () => 'Pick a live wallpaper or a colour theme',
+      available: () => true,
+      ui: { kind: 'action', run: () => layout.selectPanel(PANEL_ID) },
+    })
+
+    return () => { if (typeof dispose === 'function') dispose() }
+  }, 'dsh-chat-themes: /theme command')
 }

@@ -52,10 +52,14 @@ the **veil** band behind the prompt box, and the **readability layer** (below). 
 (`localStorage`, key `dsh-chat-themes:v1`). With reduced motion the wallpaper paints one still frame
 and never starts the loop.
 
+**`/theme` in the composer** opens the same panel, through the shell's own slash-command popup
+(`ctx.get('commandUi').register({ name: 'theme', ui: { kind: 'action', run } })`). If a build has no
+`commandUi` service the command is simply absent and everything else still works.
+
 **The readability layer** is a see-through `<div id="dsh-chat-themes-scrim">` between the wallpaper and
 the app: same `z-index: -1` as the canvas, appended after it, filled with the theme's background at
-30 % by default (0 % = no layer, 85 % = almost solid). It is what keeps text readable over a bright
-scene, and it goes away with the wallpaper.
+**0 % by default** (the reference shows the wallpaper at full strength), up to 85 %. Raise it when text
+is hard to read, and it goes away with the wallpaper.
 
 Only one theme plugin at a time: this and any other plugin that sets `--dsw-*` tokens both win.
 

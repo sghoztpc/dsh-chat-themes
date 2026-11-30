@@ -241,7 +241,7 @@ describe('settings', () => {
 
   test('defaults match the reference look', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(normalize(null))), {
-      theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: 0.4, scrim: 0.3,
+      theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: 0.4, scrim: 0,
     })
   })
 

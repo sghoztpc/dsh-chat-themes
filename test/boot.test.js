@@ -89,7 +89,7 @@ function fakeDocument() {
 
 /** Stub services with the shapes the client half injects. */
 function fakeContext() {
-  const calls = { effects: [], slots: [], tokens: [], locales: [], cleanups: [] }
+  const calls = { effects: [], slots: [], tokens: [], locales: [], cleanups: [], commands: [], panels: [] }
   const subscriptions = new Set()
   const ctx = {
     effect: (fn, label) => {
@@ -98,6 +98,14 @@ function fakeContext() {
 
       calls.cleanups.push(off)
       return off
+    },
+    get: (name) => {
+      if (name === 'commandUi') {
+        return { register: (contribution) => { calls.commands.push(contribution); return () => {} } }
+      }
+      if (name === 'layout') return { selectPanel: (id) => calls.panels.push(id) }
+
+      return undefined
     },
     locale: { register: (ns) => { calls.locales.push(ns); return () => {} }, bind: () => (key) => key },
     theme: {
@@ -172,7 +180,7 @@ test('apply() mounts without throwing and registers the three slots', () => {
   const { api, calls } = boot()
 
   assert.equal(typeof api.apply, 'function')
-  assert.equal(calls.effects.length, 2) // the dictionary, then the theme + wallpaper
+  assert.equal(calls.effects.length, 3) // the dictionary, the theme + wallpaper, the /theme command
   assert.equal(calls.locales[0], 'dsh.chat-themes')
   const names = calls.slots.map((s) => s.name).sort()
 
@@ -190,8 +198,13 @@ test('apply() mounts without throwing and registers the three slots', () => {
   }
 })
 
-test('the readability layer is a see-through div above the wallpaper canvas', () => {
-  const { doc, calls } = boot()
+test('the readability layer is off until it is raised, then a see-through div above the canvas', () => {
+  // (the reference shows the wallpaper at full strength, so 0 is the default)
+  const plain = boot()
+
+  assert.equal(plain.doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-scrim'), undefined)
+
+  const { doc, calls } = boot({ settings: { scrim: 0.3 } })
   const scrim = doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-scrim')
 
   assert.ok(scrim, 'no scrim element was appended')
@@ -199,15 +212,23 @@ test('the readability layer is a see-through div above the wallpaper canvas', ()
   assert.match(scrim.style.cssText, /z-index:-1/)
   assert.match(scrim.style.cssText, /pointer-events:none/)
   assert.match(scrim.style.cssText, /background:rgba\(/)
-
-  // (it sits after the canvas, so z-index -1 puts it over the scene and under the app)
-  const canvasAt = doc.documentElement.children.findIndex((el) => el.attributes['aria-hidden'] === 'true' && el.id === '')
-  assert.ok(scrim, canvasAt >= 0)
   assert.equal(calls.tokens.length, 1)
 })
 
+test('/theme opens the picker panel from the composer', () => {
+  const { calls } = boot()
+  const command = calls.commands.find((c) => c.name === 'theme')
+
+  assert.ok(command, 'no /theme command was registered')
+  assert.equal(command.ui.kind, 'action')
+  assert.equal(command.available(), true)
+
+  command.ui.run({})
+  assert.deepEqual(calls.panels, ['dsh-chat-themes'])
+})
+
 test('turning the wallpaper off takes the layer away too', () => {
-  const { doc } = boot({ settings: { theme: 'aurora', wallpaper: false } })
+  const { doc } = boot({ settings: { theme: 'aurora', wallpaper: false, scrim: 0.3 } })
   const scrim = doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-scrim')
 
   assert.equal(scrim, undefined)
