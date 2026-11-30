@@ -168,7 +168,7 @@ function boot({ settings } = {}) {
   return { api, ctx, calls, doc, storage }
 }
 
-test('apply() mounts without throwing and registers both slots', () => {
+test('apply() mounts without throwing and registers the three slots', () => {
   const { api, calls } = boot()
 
   assert.equal(typeof api.apply, 'function')
@@ -176,8 +176,41 @@ test('apply() mounts without throwing and registers both slots', () => {
   assert.equal(calls.locales[0], 'dsh.chat-themes')
   const names = calls.slots.map((s) => s.name).sort()
 
-  assert.equal(names.join(','), 'settings.section,sidebar.footer.action')
-  assert.equal(typeof calls.slots.find((s) => s.name === 'settings.section').component, 'function')
+  // (the sidebar row, the main panel it opens, and the page under Settings)
+  assert.equal(names.join(','), 'main,settings.section,sidebar.panellist')
+  const panel = calls.slots.find((s) => s.name === 'sidebar.panellist')
+
+  assert.equal(panel.def.id, 'dsh-chat-themes')
+  assert.equal(panel.def.order, 20) // after "Automation tasks" (10), before the shell's own "More"
+  assert.equal(calls.slots.find((s) => s.name === 'main').def.key, 'dsh-chat-themes')
+  for (const slot of calls.slots) {
+    assert.equal(typeof slot.component, 'function', slot.name)
+    assert.ok(slot.def.store, `${slot.name} has no store`)
+    assert.equal(typeof slot.def.inject, 'function', slot.name)
+  }
+})
+
+test('the readability layer is a see-through div above the wallpaper canvas', () => {
+  const { doc, calls } = boot()
+  const scrim = doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-scrim')
+
+  assert.ok(scrim, 'no scrim element was appended')
+  assert.match(scrim.style.cssText, /position:fixed/)
+  assert.match(scrim.style.cssText, /z-index:-1/)
+  assert.match(scrim.style.cssText, /pointer-events:none/)
+  assert.match(scrim.style.cssText, /background:rgba\(/)
+
+  // (it sits after the canvas, so z-index -1 puts it over the scene and under the app)
+  const canvasAt = doc.documentElement.children.findIndex((el) => el.attributes['aria-hidden'] === 'true' && el.id === '')
+  assert.ok(scrim, canvasAt >= 0)
+  assert.equal(calls.tokens.length, 1)
+})
+
+test('turning the wallpaper off takes the layer away too', () => {
+  const { doc } = boot({ settings: { theme: 'aurora', wallpaper: false } })
+  const scrim = doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-scrim')
+
+  assert.equal(scrim, undefined)
 })
 
 test('the default theme paints tokens, and gives them all back on dispose', () => {

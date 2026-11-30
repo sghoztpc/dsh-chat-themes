@@ -40,13 +40,22 @@ Everything else is new, because the repo is a browser extension and this is a ha
 - `tools/build.mjs` bundles `src/` into `lib/client.js` in one shared scope, the way the repo's own
   `tools/build.mjs` does, so the vendored files need no `import`/`export` rewrites.
 
-## Settings → Chat themes
+## Where it lives
 
-Wallpaper on/off, **cell size** (14 / 18 / 22 px, and a scene may ask for a smaller maximum),
-**motion** (smooth, or cell by cell, which snaps objects to whole cells), **speed**, and the **veil**
-band behind the prompt box. Pick a theme from the grid of still frames. Saved in this browser
+A **Chat themes** row in the sidebar, between *Automation tasks* and *More* (slot `sidebar.panellist`,
+order 20). It opens a main panel with every theme as a still frame, and the same page is under
+**Settings → Chat themes**. No button at the sidebar foot.
+
+Controls: themes grid, wallpaper on/off, **cell size** (14 / 18 / 22 px, and a scene may ask for a
+smaller maximum), **motion** (smooth, or cell by cell, which snaps objects to whole cells), **speed**,
+the **veil** band behind the prompt box, and the **readability layer** (below). Saved in this browser
 (`localStorage`, key `dsh-chat-themes:v1`). With reduced motion the wallpaper paints one still frame
 and never starts the loop.
+
+**The readability layer** is a see-through `<div id="dsh-chat-themes-scrim">` between the wallpaper and
+the app: same `z-index: -1` as the canvas, appended after it, filled with the theme's background at
+30 % by default (0 % = no layer, 85 % = almost solid). It is what keeps text readable over a bright
+scene, and it goes away with the wallpaper.
 
 Only one theme plugin at a time: this and any other plugin that sets `--dsw-*` tokens both win.
 

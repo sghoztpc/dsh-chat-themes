@@ -241,19 +241,21 @@ describe('settings', () => {
 
   test('defaults match the reference look', () => {
     assert.deepEqual(JSON.parse(JSON.stringify(normalize(null))), {
-      theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: 0.4,
+      theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: 0.4, scrim: 0.3,
     })
   })
 
   test('odd values fall back instead of breaking the renderer', () => {
-    const s = JSON.parse(JSON.stringify(normalize({ theme: 'nope', cell: 3, motion: 'wobble', speed: 'fast', veil: 9 })))
+    const s = JSON.parse(JSON.stringify(normalize({ theme: 'nope', cell: 3, motion: 'wobble', speed: 'fast', veil: 9, scrim: -2 })))
 
     assert.equal(s.theme, 'moonlit')
     assert.equal(s.cell, 14)
     assert.equal(s.motion, 'grid')
     assert.equal(s.speed, 4)
     assert.equal(s.veil, 1)
+    assert.equal(s.scrim, 0)
     assert.equal(normalize({ enabled: false }).enabled, false)
+    assert.equal(normalize({ cell: 22, motion: 'smooth', speed: 8, scrim: 9 }).scrim, 0.85)
     assert.equal(normalize({ cell: 22, motion: 'smooth', speed: 8 }).cell, 22)
   })
 })
