@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v16'
+const BUILD = 'v17'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -772,6 +772,22 @@ export function apply(ctx) {
       return undefined
     }
 
+    /**
+     * Enter on the way back up. The shell binds Enter itself (it is "send the message"), and a global
+     * handler that stops propagation in the capture phase means the keydown never reaches the palette --
+     * which is why the arrows work and Enter does not. A keyup listener still sees it, because nothing
+     * in the shell cancels that.
+     */
+    const applyOnEnter = (event) => {
+      if (!paletteOpen || event.key !== 'Enter') return
+      event.preventDefault()
+      event.stopPropagation()
+      const index = atRef.current
+
+      if (PICKER_THEMES[index]?.id !== settings.theme) pickTheme(index, originOf(tileAt(index)))
+      else closePalette()
+    }
+
     // The palette takes focus when it opens, so the keys are its own: the shell's composer never sees
     // them. The window listener is kept for the case where the shell takes the focus straight back.
     const rootRef = React.useRef(null)
@@ -802,10 +818,16 @@ export function apply(ctx) {
       // window, so both are used, and the palette element itself is the third route via onKeyDown)
       const targets = [globalThis, doc].filter((it) => it && typeof it.addEventListener === 'function')
 
-      for (const it of targets) it.addEventListener('keydown', onKey, true)
+      for (const it of targets) {
+        it.addEventListener('keydown', onKey, true)
+        it.addEventListener('keyup', applyOnEnter, true)
+      }
 
       return () => {
-        for (const it of targets) it.removeEventListener('keydown', onKey, true)
+        for (const it of targets) {
+          it.removeEventListener('keydown', onKey, true)
+          it.removeEventListener('keyup', applyOnEnter, true)
+        }
       }
     }, [open]) // (the cursor lives in atRef, so a re-bind per arrow step is not needed)
 
