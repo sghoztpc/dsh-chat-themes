@@ -195,6 +195,27 @@ describe('harness tokens', () => {
     }
   })
 
+  test('the neutral ramp runs from the theme background to its text, in both tastes of theme', () => {
+    // (every alias the app declares is spelled with an index of this ramp, so a broken middle step is a
+    // surface in the wrong place -- the account menu and the slash-command list are painted from it)
+    for (const t of THEMES.filter((x) => x.bg)) {
+      const tokens = buildTokens(t, { wallpaper: true })
+      const at = (index) => tokens[`--dsw-static-neutral-bluish-${index}`].dark
+
+      assert.equal(at('00'), t.bg, `${t.id}: ramp starts at the background`)
+      assert.equal(at('1000'), t.text, `${t.id}: ramp ends at the text`)
+      assert.equal(tokens['--dsw-static-deepseek-500'].dark, t.accent, `${t.id}: brand 500 is the accent`)
+
+      const steps = ['00', '50', '55', '60', '75', '90', '100', '150', '200', '300', '310', '400', '500', '600', '700', '750', '800', '850', '875', '900', '950', '1000']
+      const lumas = steps.map((step) => luminance(at(step)))
+      const down = lumas.every((value, i) => i === 0 || value < lumas[i - 1])
+      const up = lumas.every((value, i) => i === 0 || value > lumas[i - 1])
+
+      assert.ok(down || up, `${t.id}: the ramp is not monotonic (${lumas.map((l) => l.toFixed(2)).join(' ')})`)
+      assert.notEqual(at('50'), at('00'), `${t.id}: the first step is invisible`)
+    }
+  })
+
   test('every theme gives light and dark values for every token', () => {
     for (const t of THEMES.filter((x) => x.bg)) {
       const tokens = buildTokens(t, { wallpaper: true })

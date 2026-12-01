@@ -105,9 +105,8 @@ const buildTokens = (t, { wallpaper = true } = {}) => {
     '--dsw-specific-sidebar-nav-item-hover': hex(up(.07)),
     '--dsw-specific-bubble': hex(mix(rgb(p.bg), rgb(p.accent), .12)),
     '--dsw-specific-bubble-highlight': hex(mix(rgb(p.bg), rgb(p.accent), .22)),
-    '--dsw-static-deepseek-500': p.accent,
-    '--dsw-static-deepseek-450': p.accent,
     '--dsw-static-deepseek-200': hex(mix(rgb(p.bg), rgb(p.accent), .4)),
+    // (500 and the rest of the brand ramp come from the ramp below)
     // The rest of the interface. The shipped CSS declares 182 --dsw-* names; the 33 above were the ones
     // the theme registry lists, so everything else below kept the app's own dark values: the menu, the
     // settings and usage cards, the New Session button, tooltips, elevation strokes and scrollbars never
@@ -177,7 +176,33 @@ const buildTokens = (t, { wallpaper = true } = {}) => {
     '--dsw-specific-login-input': p.s2,
     '--dsw-specific-sidebar-glass-collapsed-fill': see(p.s1, .55),
     '--dsw-specific-sidebar-glass-collapsed-hover': see(p.s3, .8),
+    // The popover surface the account menu and the slash-command list are painted with
+    // (--dsw-specific-menu: var(--dsw-menu-surface-fill)), and it is neither an alias nor a specific.
+    '--dsw-menu-surface-fill': p.s3,
   };
 
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, { light: v, dark: v }]));
+  // The primitives every alias is spelled with. The app defines --dsw-alias-bg-base as
+  // var(--dsw-static-neutral-bluish-00) and --dsw-alias-label-primary as ...-1000, so owning the ramp
+  // owns every surface the explicit list can miss: the account menu, and the names built at runtime
+  // (--dsw-chart-*, --dsw-json-tree-*, --dsw-file-diff-*) that no list can ever enumerate. Same idea as
+  // canto's own palette (public/styles.css): one set of colours at the root, every component derives
+  // from it, so nothing can be left on the app's own colours.
+  const BLUISH = ['00', '50', '55', '60', '75', '90', '100', '150', '200', '300', '310', '400', '500', '600', '700', '750', '800', '850', '875', '900', '950', '1000'];
+  const NEUTRAL = ['00', '50', '100', '150', '200', '250', '300', '400', '500', '550', '600', '700', '800', '850', '900', '1000'];
+  const BRAND = ['50', '100', '200', '300', '400', '450', '500', '600', '700', '800', '900'];
+  const ramp = (steps, at) => Object.fromEntries(steps.map((step) => [`${step}`, at(Number(step))]));
+  const grey = (n) => hex(mix(rgb(p.bg), rgb(p.text), Math.min(1, n / 1000)));
+  // (the brand ramp reads as a tint of the accent near the canvas up to the accent at 500, then as a
+  // deeper shade of the same hue -- not toward the text colour, which would wash the hue out entirely
+  // in a dark theme)
+  const brand = (n) => hex(n <= 500
+    ? mix(rgb(p.bg), rgb(p.accent), n / 500)
+    : mix(rgb(p.accent), [0, 0, 0], ((n - 500) / 400) * .75));
+  const primitives = Object.fromEntries([
+    ...Object.entries(ramp(BLUISH, grey)).map(([step, colour]) => [`--dsw-static-neutral-bluish-${step}`, colour]),
+    ...Object.entries(ramp(NEUTRAL, grey)).map(([step, colour]) => [`--dsw-static-neutral-${step}`, colour]),
+    ...Object.entries(ramp(BRAND, brand)).map(([step, colour]) => [`--dsw-static-deepseek-${step}`, colour]),
+  ])
+
+  return Object.fromEntries(Object.entries({ ...value, ...primitives }).map(([k, v]) => [k, { light: v, dark: v }]));
 };

@@ -313,6 +313,14 @@ test('every surface the shipped CSS paints is handed a theme colour', () => {
     assert.match(tokens[name].dark, /^(#[0-9a-f]{6}|rgba?\()/i, `${name} is not a colour`)
     assert.equal(tokens[name].light, tokens[name].dark)
   }
+  // (the popover surface the account menu uses, and the primitives every alias is spelled with)
+  for (const name of ['--dsw-menu-surface-fill', '--dsw-static-neutral-bluish-00', '--dsw-static-neutral-1000', '--dsw-static-neutral-500', '--dsw-static-deepseek-500']) {
+    assert.ok(tokens[name], `${name} is never set`)
+  }
+  // the neutral ramp has to run from the theme's background to its text, or a popover painted with an
+  // index in the middle lands on the app's own grey
+  assert.equal(tokens['--dsw-static-neutral-bluish-00'].dark, '#d8ecfa') // cloud-drift bg
+  assert.equal(tokens['--dsw-static-neutral-bluish-1000'].dark, '#1d3447') // cloud-drift text
 })
 
 test('turning the wallpaper off takes the layer away too', () => {

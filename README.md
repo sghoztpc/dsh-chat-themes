@@ -59,13 +59,21 @@ switched off, reduced motion — swaps straight away. The copy is a sibling of t
 with the same `z-index: -1`, so it never covers the app's chrome, and the scrim is put back on top of
 it.
 
-**The chrome does not fade.** It was tried: a 700 ms colour transition on every element for the
-length of a switch. It looks right and it is far too expensive — it repaints the whole app every
-frame on top of two canvases and the mask, and on a long session it stops keeping up altogether.
-Tokens are applied in one frame instead: the sidebar, labels and borders change in a cut while the
-wallpaper wipes. Making the chrome part of the circle properly needs a compositor-only effect (a
-View Transition snapshot with a `clip-path: circle()`), which freezes the wallpaper for the length of
-the wipe; that is the next thing to try if the cut still reads wrong.
+**The app's own colours are replaced at the root, not surface by surface.** The Theme registry lists
+38 tokens; the app's CSS declares 227 `--dsw-*` names and builds most of them from primitives —
+`--dsw-alias-bg-base` is `var(--dsw-static-neutral-bluish-00)`, `--dsw-alias-label-primary` is
+`...-1000`, the account menu and the slash-command list are painted with `--dsw-menu-surface-fill`,
+and names like `--dsw-chart-*` / `--dsw-json-tree-*` are built at runtime and cannot be listed at all.
+So `buildTokens` sets **145 tokens**: 96 named surfaces and labels, plus the two neutral ramps and the
+brand ramp, derived from the theme's background, text and accent. Anything the app derives from a ramp
+follows the theme without being named here. This is the same shape as the canto app's
+`public/styles.css` (a small `--ink`/`--line`/`--glass`/`--accent` palette everything reads from),
+scaled onto somebody else's token names. `test/fixtures/harness-tokens.json` is the name list scanned
+out of `resources/app.asar`; the test fails if the plugin ever sets a name the app does not declare.
+
+**Known, on purpose:** the four state colours (error / success / warn / idle) stay the app's own hues —
+an error red is not a theme colour. canto derives them from the accent with `color-mix`; the same is
+possible here if the states ever need to move with the theme.
 
 Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
 (id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat
