@@ -19,7 +19,6 @@ const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
 const SCRIM_ID = 'dsh-chat-themes-scrim'
 const WALL_ID = 'desktop-theme-wallpaper' // (the canvas src/upstream/engine.js owns)
-const REVEAL_ID = 'dsh-chat-themes-reveal' // (the old frame, on top for the length of the circle)
 const REVEAL_MS = 800 // (the reference is quicker, but at 460 ms the circle reads as a cut: this is the knob)
 const PANEL_ID = 'dsh-chat-themes'
 const CELL_CHOICES = [12, 14, 18, 22] // 12 is what the reference uses on a 1024px window; 22 the repo's largest
@@ -208,9 +207,7 @@ export function apply(ctx) {
   const paint = () => {
     try {
       paintNow()
-      // (describeSurface reads what is on top of the canvas, which forces layout; a switch does not
-      // need that string and the frame after it does)
-      lastPaint = revealing ? `${themeOf()?.id ?? 'off'} · revealing` : `${themeOf()?.id ?? 'off'} · ${describeSurface()}`
+      lastPaint = `${themeOf()?.id ?? 'off'} · ${describeSurface()}`
     } catch (error) {
       lastPaint = `ERROR ${error?.message ?? String(error)}`
       throw error
@@ -247,7 +244,7 @@ export function apply(ctx) {
     // (the theme's colours always apply; `walling` only decides whether the big surfaces see through)
     paintTokens(t, walling)
 
-    if (walling && !revealing) surfaces() // (the layout passes wait for the frame after a switch)
+    if (walling) surfaces()
     if (surfacesTimer && !walling) {
       globalThis.clearInterval?.(surfacesTimer)
       surfacesTimer = undefined
@@ -331,7 +328,6 @@ export function apply(ctx) {
   }
 
   function teardown() {
-    endReveal()
     stopWall()
     clearAttributes()
     doc?.getElementById(STYLE_ID)?.remove()
@@ -345,45 +341,37 @@ export function apply(ctx) {
     surfacesTimer = undefined
   }
 
-  // ---- the switch: the new wallpaper grows out of the tile that was clicked ------------------------
-  // The engine throws the old canvas away and starts a new one, so a change is a hard cut. The
-  // reference instead opens a circle on the tile you picked and lets the new scene spread from there.
-  // Same trick here: the canvas that is already on screen is kept as the frame on top, the new theme
-  // is painted under it, and a growing hole in the top frame shows the new one. Nothing is redrawn
-  // before the switch, because a full repaint of the old scene (25 000 cells at 1440p) is a stall you
-  // can see: that was the "the old theme goes still, then the effect starts" report.
-  let revealEl
-  let revealRaf
-  let revealing = false // (set while the switch is painted, so the layout passes can wait a frame)
+  // ---- the switch: one circle over the whole window ------------------------------------------------
+  // canto solves this the only way it can be solved (public/wallpapers.js revealFrom): the change runs
+  // inside document.startViewTransition(), the browser snapshots the window before and after it, and the
+  // new snapshot is clipped to a circle that grows from the point that was clicked. The chrome travels
+  // with the wallpaper because it is in the same snapshot, and the animation runs on the compositor --
+  // which is what per-element colour transitions could never afford (they repainted the whole app every
+  // frame and janked). The wallpaper is a still for those ${REVEAL_MS} ms; that is the trade, and it
+  // is the reference's own.
+  const canReveal = () => typeof doc?.startViewTransition === 'function'
+    && !(typeof calm === 'function' && calm())
 
-  const endReveal = () => {
-    globalThis.cancelAnimationFrame?.(revealRaf)
-    revealRaf = undefined
-    revealEl?.remove()
-    revealEl = undefined
-  }
+  // A view transition sends every click to the document root for its duration, so a click during the
+  // circle would be swallowed. End the transition and hand the click to whatever is under the cursor,
+  // which is what canto does in public/wallpapers.js.
+  let activeTransition
 
-  // a hole of radius r at x,y: transparent (masked out) inside, opaque (kept) outside
-  const circleMask = (x, y, r) => `radial-gradient(circle at ${x}px ${y}px, transparent ${r}px, #000 ${r + 1}px)`
+  const onClick = (event) => {
+    if (!activeTransition || event.target !== doc?.documentElement) return
+    const transition = activeTransition
 
-  /** Where on screen a tile is, so the circle can start on it. */
-  const originOf = (element) => {
-    const rect = element?.getBoundingClientRect?.()
+    activeTransition = undefined
+    transition.skipTransition?.()
+    const target = doc.elementFromPoint?.(event.clientX, event.clientY)
 
-    return rect?.width ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined
+    if (!target || target === doc.documentElement) return
+    target.focus?.()
+    target.click?.()
   }
 
   const revealTo = (origin, apply) => {
-    const canvas = doc?.getElementById?.(WALL_ID)
-    const from = wall // the wall object the engine is about to throw away: scene, clock and look
-    // The sky behind the characters is CSS on <html> (pageCss), not pixels in the canvas: without it
-    // on the frame that stays on top, the background colour of the new theme shows up at once and the
-    // circle only wipes the characters - which is what "the new theme appears first" looked like.
-    const sky = themeOf()?.vars?.['wall-sky']
-
-    // nothing to reveal from (no wallpaper yet), or the person asked for less motion: just swap
-    if (!canvas?.width || !canvas?.height || !from?.scene || (typeof calm === 'function' && calm())) {
-      endReveal()
+    if (!canReveal()) {
       apply()
 
       return
@@ -392,114 +380,38 @@ export function apply(ctx) {
     const height = globalThis.innerHeight ?? 0
     const x = Number.isFinite(origin?.x) ? origin.x : Math.round(width / 2)
     const y = Number.isFinite(origin?.y) ? origin.y : Math.round(height * .62)
-    const cell = CELL // the old scene keeps its own scale (honu-lagoon wants 18, the new one may not)
-    // The canvas that is on screen right now, with the frame it last drew still in it. The engine
-    // takes it out of the page on the switch, so it is put back: same pixels, no repaint.
-    const top = from.canvas
-    const topCtx = top?.getContext?.('2d')
+    const full = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 1
+    let transition
 
-    if (!topCtx) {
-      endReveal()
+    try {
+      transition = doc.startViewTransition(apply)
+    } catch {
       apply()
 
       return
     }
-    endReveal()
-    // The old wallpaper is a second render loop from here on, not a photograph of one: a frozen frame
-    // is exactly what "the theme stopped and then something happened" looks like.
-    const view = {
-      ctx: topCtx,
-      scene: from.scene,
-      time: from.time ?? 0,
-      last: undefined, // (undefined, not 0: the first rAF timestamp can legitimately be 0)
-      measured: 0,
-      col: undefined,
-      grid: from.grid,
-      veil: from.veil,
-      bg: from.bg,
-      speed: from.speed ?? 1,
-    }
-    const paintOld = (now) => {
-      // The canvas still holds the frame that was on screen, so the first tick only starts the clock:
-      // repainting it there would be a full scene paint for zero visible change, in the middle of the
-      // switch - the same stall as before, one frame later.
-      if (view.last === undefined) {
-        view.last = now ?? 0
-
-        return
-      }
-      const was = CELL
-
-      CELL = cell
-      topCtx.font = `bold ${Math.round(cell * 13 / 22)}px ui-monospace, Menlo, Consolas, 'Cascadia Code', monospace`
-      const dt = Math.min(Math.max(0, (now ?? 0) - view.last), 250) / 1000
-
-      view.last = now ?? 0
-      view.time += dt * (view.speed ?? 1)
-      try {
-        draw(view)
-      } finally {
-        CELL = was // (the engine's own loop draws the new scene with the value it set)
-      }
+    if (typeof transition?.ready?.then !== 'function') return
+    activeTransition = transition
+    const done = () => {
+      if (activeTransition === transition) activeTransition = undefined
     }
 
-    // (its id moves aside: the engine's new canvas takes WALL_ID, and two of them would confuse
-    // getElementById for the rest of the session)
-    top.id = REVEAL_ID
-    top.setAttribute('aria-hidden', 'true')
-    if (sky) top.style.background = sky // (the old theme's own sky, so the whole frame travels, not just the glyphs)
-    // (the hole starts at nothing: the mask has to be on before the frame is on screen, or the first
-    // frame is the whole of it and reads as a flash)
-    top.style.maskImage = circleMask(x, y, 0)
-    top.style.webkitMaskImage = top.style.maskImage
-
-    const started = globalThis.performance?.now?.() ?? 0
-
-    // the only paint in the switch, and the only one that cannot be avoided: the new scene
-    revealing = true
     try {
-      apply()
-    } catch (error) {
-      revealing = false
-      endReveal() // (a throw must not leave the transition override on the page)
-      throw error
+      transition.finished.then(done, done)
+    } catch {
+      done()
     }
-    revealing = false
-    doc.documentElement?.append(top)
-    // (the scrim is a sibling with the same z-index, appended last on every paint: put it back on top
-    // of the old frame, or a raised readability layer would be missing for the length of the circle)
-    const scrim = doc.getElementById?.(SCRIM_ID)
+    transition.ready.then(() => {
+      // (24 frames, the count canto uses: enough for a smooth edge and cheap to apply)
+      const frames = []
 
-    if (scrim) doc.documentElement.append(scrim)
-    revealEl = top
-
-    const ray = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 1
-    let paintedAt = started
-    const tick = (now) => {
-      const at = now ?? started
-      const progress = Math.min(1, Math.max(0, (at - started) / REVEAL_MS))
-      const radius = ray * (1 - (1 - progress) ** 2) // (quadratic, not cubic: cubic is over before it reads)
-
-      top.style.maskImage = circleMask(x, y, radius)
-      top.style.webkitMaskImage = top.style.maskImage
-      // (the frame on top is sized for the old window: a resize during the wipe ends it rather than
-      // stretching one scene over the other)
-      const resized = (globalThis.innerWidth ?? 0) !== width || (globalThis.innerHeight ?? 0) !== height
-
-      if (progress >= 1 || resized) {
-        endReveal()
-
-        return
-      }
-      // the old scene moves on, at the engine's own ~30 fps
-      if (at - paintedAt >= 33) {
-        paintOld(at)
-        paintedAt = at
-      }
-      revealRaf = globalThis.requestAnimationFrame?.(tick)
-    }
-
-    revealRaf = globalThis.requestAnimationFrame?.(tick)
+      for (let i = 0; i <= 24; i++) frames.push({ clipPath: `circle(${full * (1 - (1 - i / 24) ** 2)}px at ${x}px ${y}px)` })
+      doc.documentElement?.animate?.(frames, {
+        duration: REVEAL_MS,
+        easing: 'linear',
+        pseudoElement: '::view-transition-new(root)',
+      })
+    }).catch(() => {}) // (a skipped transition has still applied the theme)
   }
 
   // ---- state: one store per slot registration (each handle makes its own instance) ----------------
@@ -529,11 +441,7 @@ export function apply(ctx) {
       && Boolean(target?.wallpaper) && target?.wallpaper !== themeOf()?.wallpaper
 
     if (swapping) revealTo(origin, () => commit(next))
-    else {
-      // (a circle still in flight has to go: the state it was wiping between no longer exists)
-      endReveal()
-      commit(next)
-    }
+    else commit(next)
   }
 
   const bind = () => ({
@@ -893,9 +801,11 @@ export function apply(ctx) {
     const onMotion = () => paint()
 
     media?.addEventListener?.('change', onMotion)
+    doc?.addEventListener?.('click', onClick, true) // (so a click during the circle is not swallowed)
 
     return () => {
       media?.removeEventListener?.('change', onMotion)
+      doc?.removeEventListener?.('click', onClick, true)
       teardown()
     }
   }, 'dsh-chat-themes: theme and wallpaper')

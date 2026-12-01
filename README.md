@@ -50,14 +50,15 @@ close` header line. Two ways in: the shell's own slash popup lists `/theme` (an 
 build with no `commandUi` service keeps the typed form. Next to the send button there is also a
 **chip with the theme that is on** (`Moonlit ▾`), which opens the palette on a click.
 
-**Switching is a circle**, the reference's own move: the wallpaper you are on is copied, the new one
-is painted under it, and a growing circular hole in the copy takes it away in **800 ms**, starting on
-the tile that was clicked or the tile an arrow key lands on. It is deliberately slower than the
-reference's quarter second, which reads as a cut at this window size: `REVEAL_MS` at the top of
-`src/client.js` is the knob. A change with no second frame — a colour theme, Default, the wallpaper
-switched off, reduced motion — swaps straight away. The copy is a sibling of the wallpaper canvas
-with the same `z-index: -1`, so it never covers the app's chrome, and the scrim is put back on top of
-it.
+**Switching is a circle over the whole window**, which is how canto solves it and the only way the
+chrome can travel with the wallpaper. `revealTo` wraps the change in `document.startViewTransition()`;
+the browser snapshots the window before and after, and the new snapshot is clipped to a circle that
+grows from the tile that was clicked, over **800 ms** (`REVEAL_MS`), in 24 frames on
+`::view-transition-new(root)`. Because the animation runs on the compositor it stays smooth on a full
+session — the per-element colour transition that was tried first repainted the app every frame and
+janked. The price is that the wallpaper is a still for those 800 ms. No API, or reduced motion: the
+theme is applied directly with no circle. `src/sites.js` pins the old snapshot under the new one and
+turns the browser's default cross-fade off, so the circle is the only motion.
 
 **The app's own colours are replaced at the root, not surface by surface.** The Theme registry lists
 38 tokens; the app's CSS declares 227 `--dsw-*` names and builds most of them from primitives —

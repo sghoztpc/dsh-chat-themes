@@ -85,6 +85,9 @@ function fakeDocument() {
     documentElement: html,
     head,
     body,
+    listeners: {},
+    addEventListener(type, fn) { this.listeners[type] = fn },
+    removeEventListener(type) { delete this.listeners[type] },
     getElementById: () => null,
     createElement: (tag) => element(tag),
     querySelector: () => null,
@@ -380,105 +383,96 @@ test('with the wallpaper switched off the theme is still coloured, but opaque', 
   assert.doesNotMatch(tokens['--dsw-alias-bg-base'].dark, /^rgba/)
 })
 
-// ---- the circle: the reference grows the new wallpaper out of the tile you clicked -----------------
+// ---- the switch: one view transition, clipped to a circle -----------------------------------------
 
-/** Boot, then hand the reveal what it needs: the canvas that is on screen, and frames we can drive. */
-function bootForReveal(options) {
+/**
+ * Boot, then give the page the two things a view transition needs: document.startViewTransition and
+ * Element.animate. Both are recorded so the test can look at what the plugin asked for.
+ */
+function bootForTransition(options) {
   const booted = boot(options)
   const actions = booted.calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
-  const wall = booted.doc.documentElement.children.find((el) => el.id === 'desktop-theme-wallpaper')
-  const frames = []
+  const seen = { transitions: 0, applied: 0, skipped: 0, animate: null }
 
-  assert.ok(wall, 'no wallpaper canvas was painted')
-  // (the engine builds a fresh canvas per theme, so the reveal has to look the frame up every time)
-  booted.doc.getElementById = (id) => (id === 'desktop-theme-wallpaper' ? wall : null)
-  booted.sandbox.requestAnimationFrame = (fn) => {
-    frames.push(fn)
+  booted.doc.startViewTransition = (apply) => {
+    seen.transitions += 1
+    seen.applied += 1
+    apply()
 
-    return frames.length
+    return { ready: Promise.resolve(), finished: Promise.resolve(), skipTransition: () => { seen.skipped += 1 } }
+  }
+  booted.doc.documentElement.animate = (frames, opts) => {
+    seen.animate = { frames, opts }
+
+    return { finished: Promise.resolve() }
   }
 
-  return { ...booted, actions, wall, frames }
+  return { ...booted, actions, seen }
 }
 
-const revealOf = (doc) => doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-reveal')
-
-test('a wallpaper switch grows the new scene out of the tile that was clicked', () => {
-  const { api, actions, doc, wall, frames } = bootForReveal()
-
-  // (a product decision, not a technical one: the reference's quarter second reads as a cut here)
-  assert.ok(api.REVEAL_MS >= 600, `the circle lasts ${api.REVEAL_MS} ms, too fast to read as an effect`)
+test('a theme switch is one view transition, clipped to a circle from the tile that was clicked', async () => {
+  const { api, actions, calls, seen } = bootForTransition()
+  const before = calls.tokens.length
 
   actions.setTheme('aurora', { x: 120, y: 640 })
-  const copy = revealOf(doc)
+  // (the theme has to be applied inside the transition, not after it: that is what the browser
+  // snapshots as the "new" window)
+  assert.equal(calls.tokens.length, before + 1, 'the theme was not applied')
+  assert.equal(seen.transitions, 1, 'the switch was not wrapped in startViewTransition')
 
-  assert.ok(copy, 'the old frame was not put on top, so the switch is still a hard cut')
-  assert.match(copy.style.cssText, /position:fixed/)
-  assert.match(copy.style.cssText, /pointer-events:none/)
-  assert.match(copy.style.cssText, /z-index:-1/)
-  // (the sky lives in CSS on <html>, so the frame on top has to bring its own, or the new background
-  // colour shows through at once and the circle only wipes characters)
-  assert.match(copy.style.background, /^(radial|linear)-gradient\(/)
-  // (the hole starts closed and is already in place before the copy is ever on screen)
-  assert.equal(copy.style.maskImage, 'radial-gradient(circle at 120px 640px, transparent 0px, #000 1px)')
-  // (it is the frame that was on screen, copied, not a second render)
-  assert.equal(copy.width, wall.width)
+  await Promise.resolve() // transition.ready
+  await Promise.resolve()
 
-  // half way through the hole is most of the ray but not all of it: it eases out, it does not snap
-  frames.at(-1)(api.REVEAL_MS / 2)
-  const opened = Number(/transparent ([\d.]+)px/.exec(copy.style.maskImage)[1])
-  const ray = Math.hypot(Math.max(120, 1280 - 120), Math.max(640, 800 - 640)) + 1
+  assert.ok(seen.animate, 'nothing was animated: the circle never runs')
+  assert.equal(seen.animate.opts.pseudoElement, '::view-transition-new(root)')
+  assert.equal(seen.animate.opts.duration, api.REVEAL_MS)
+  // (a product decision, not a technical one: the reference's quarter second reads as a cut here)
+  assert.ok(api.REVEAL_MS >= 600, `the circle lasts ${api.REVEAL_MS} ms, too fast to read`)
 
-  assert.ok(opened > 0, 'the hole never opened')
-  assert.ok(opened < ray, 'the circle finished in its first half, so the easing is too front-loaded')
+  const frames = seen.animate.frames
+  const full = Math.hypot(Math.max(120, 1280 - 120), Math.max(640, 800 - 640)) + 1
+  const radius = (frame) => Number(/circle\(([\d.]+)px at 120px 640px\)/.exec(frame.clipPath)[1])
 
-  // and the last frame takes the copy away again
-  frames.at(-1)(5000)
-  assert.equal(revealOf(doc), undefined, 'the copied frame stayed on screen')
+  assert.equal(frames.length, 25, 'the edge is driven frame by frame')
+  assert.equal(radius(frames[0]), 0, 'the circle does not start at the point that was clicked')
+  assert.ok(radius(frames[12]) > 0 && radius(frames[12]) < full, 'the circle jumps instead of easing')
+  assert.ok(Math.abs(radius(frames[frames.length - 1]) - full) < 0.001, 'the circle does not reach the far corner')
 })
 
-test('a switch to a colour theme has no second frame, so it swaps straight away', () => {
-  const { actions, doc } = bootForReveal()
+test('without the View Transition API the theme still switches', () => {
+  const booted = boot()
+  const actions = booted.calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
+  const before = booted.calls.tokens.length
 
-  actions.setTheme('sakura')
-  assert.equal(revealOf(doc), undefined)
-})
-
-test('the old wallpaper keeps moving under the circle instead of freezing', () => {
-  // (a copied still frame is what "the wallpaper stopped, then something happened" looks like)
-  const { api, actions, doc, frames } = bootForReveal()
-
+  assert.equal(booted.doc.startViewTransition, undefined)
   actions.setTheme('aurora', { x: 10, y: 10 })
-  const copy = revealOf(doc)
-  const seen = copy.getContext('2d').seen
-
-  assert.ok(seen.text > 0, 'the old scene was never drawn into the frame that is on top')
-
-  // (the first frame only starts the old scene's clock: the canvas already holds that frame)
-  const before = seen.text
-
-  frames.at(-1)(api.REVEAL_MS / 3)
-  assert.equal(seen.text, before, 'the first frame repainted a scene that was already on screen')
-  frames.at(-1)((api.REVEAL_MS / 3) + 100)
-  assert.ok(seen.text > before, 'the frame on top is a still: the scene stopped moving during the wipe')
+  assert.equal(booted.calls.tokens.length, before + 1)
 })
 
-test('a switch that cuts the circle short puts the copy away instead of leaving it up', () => {
-  const { actions, doc } = bootForReveal()
-
-  actions.setTheme('aurora', { x: 300, y: 300 })
-  assert.ok(revealOf(doc), 'the circle never started, so the test proves nothing')
-
-  // a colour theme mid-circle: no second frame, so the copy must go now, not 460 ms from now
-  actions.setTheme('sakura')
-  assert.equal(revealOf(doc), undefined)
-})
-
-test('reduced motion never starts the circle', () => {
-  const { actions, doc, sandbox } = bootForReveal({ settings: { theme: 'moonlit' } })
+test('reduced motion switches without the circle', () => {
+  const { actions, sandbox, seen } = bootForTransition({ settings: { theme: 'moonlit' } })
 
   sandbox.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
   actions.setTheme('aurora', { x: 10, y: 10 })
-  assert.equal(revealOf(doc), undefined)
+  assert.equal(seen.transitions, 0, 'a person who asked for less motion got a full-screen circle')
 })
 
+test('a click during the circle is passed on instead of being swallowed', () => {
+  // (a view transition sends clicks to the document root, so the button under the cursor would ignore
+  // them for the length of the wipe)
+  const { actions, doc, seen } = bootForTransition()
+  let clicked = 0
+  const clickedTarget = { focus() {}, click() { clicked += 1 } }
+
+  actions.setTheme('aurora', { x: 10, y: 10 })
+  const handler = doc.listeners.click
+
+  assert.equal(typeof handler, 'function', 'no click guard was installed')
+  doc.elementFromPoint = () => clickedTarget
+  handler({ target: doc.documentElement, clientX: 5, clientY: 5 })
+  assert.equal(seen.skipped, 1, 'the circle was not ended')
+  assert.equal(clicked, 1, 'the click was not handed to the element under the cursor')
+  // (a click that is not on the root is left alone)
+  handler({ target: clickedTarget, clientX: 5, clientY: 5 })
+  assert.equal(clicked, 1)
+})

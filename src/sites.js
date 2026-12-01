@@ -42,9 +42,14 @@ ${SITE.composer} { background: var(--wall-glass) !important; backdrop-filter: bl
   background: var(--wall-glass) !important; border-right: 1px solid var(--wall-rim) !important;
   backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
 }
-/* No colour transition for the switch: a transition on every element repaints the whole app for every
-   frame of the wipe, on top of two canvases, and on a long session it simply does not keep up. The
-   chrome changes in one frame instead, which is a cut, but a cut that keeps its frame rate. */
+/* The theme reveal. The browser snapshots the old window and clips the new one to a growing circle
+   (see revealTo in client.js), so every panel changes with it. The old default cross-fade is switched
+   off and the new snapshot is put on top, which is what makes the circle the only motion. */
+::view-transition-group(root) { animation: none; }
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
 ` : ''}`;
 
 /**
@@ -179,6 +184,18 @@ const buildTokens = (t, { wallpaper = true } = {}) => {
     // The popover surface the account menu and the slash-command list are painted with
     // (--dsw-specific-menu: var(--dsw-menu-surface-fill)), and it is neither an alias nor a specific.
     '--dsw-menu-surface-fill': p.s3,
+    // The composer and toolbar buttons are painted from literals, not from the ramps -- the attach
+    // button is #54555780, which is why the + stayed a dark grey circle on a light theme no matter
+    // which theme was on. Anything with a literal value has to be named here.
+    '--dsw-alias-button-tool-bar-fill': see(hex(up(.12)), .55),
+    '--dsw-alias-button-tool-bar-hover': see(hex(up(.18)), .8),
+    '--dsw-alias-button-tool-bar-fill-invisible': 'transparent',
+    '--dsw-alias-button-ghost-active-hover': see(hex(up(.16)), .9),
+    '--dsw-alias-button-primary-dimmed': see(p.accent, .55),
+    // (the drop and photo masks are literals too: #ffffffb3 and a white wash, which would glare on a
+    // dark theme)
+    '--dsw-alias-bg-mask-drop': rgba(p.bg, .7),
+    '--dsw-alias-bg-mask-photo': rgba(p.bg, .62),
   };
 
   // The primitives every alias is spelled with. The app defines --dsw-alias-bg-base as
