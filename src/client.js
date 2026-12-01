@@ -28,8 +28,8 @@ const PICKER_THEMES = THEMES.filter((theme) => theme.wallpaper) // one thumbnail
 
 // The reference's own look settings (upstream engine.js: const LOOK = { motion: 'grid', speed: 4, cell: 14, veil: .4 }),
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
-// half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 â€” the
-// reference shows the wallpaper at full strength â€” and is there for when text is hard to read.
+// half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 - the
+// reference shows the wallpaper at full strength - and is there for when text is hard to read.
 const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0 }
 
 const en = {
@@ -50,7 +50,7 @@ const en = {
   scrim: 'Readability layer',
   scrimHint: 'A see-through layer between the chat and the wallpaper. Raise it if text is hard to read.',
   paletteTitle: 'ASCII wallpapers',
-  paletteHint: 'â†µ apply Â· esc close',
+  paletteHint: '↵ apply · esc close',
   pickHint: 'Type /theme in the prompt box to pick one. Settings only holds the fine controls.',
 }
 
@@ -201,7 +201,7 @@ export function apply(ctx) {
       return `${String(el.tagName ?? '?').toLowerCase()}${name}`
     }).join(' > ')
 
-    return `canvas ${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : 'MISSING'} Â· tagged ${doc?.querySelectorAll?.('[data-wt-clear]')?.length ?? 0} Â· over ${top || '?'}`
+    return `canvas ${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : 'MISSING'} · tagged ${doc?.querySelectorAll?.('[data-wt-clear]')?.length ?? 0} · over ${top || '?'}`
   }
 
   /** Upstream's `paint()`: the wallpaper first, then the surfaces, then the colours and the CSS. */
@@ -210,7 +210,7 @@ export function apply(ctx) {
       paintNow()
       // (describeSurface reads what is on top of the canvas, which forces layout; a switch does not
       // need that string and the frame after it does)
-      lastPaint = revealing ? `${themeOf()?.id ?? 'off'} Â· revealing` : `${themeOf()?.id ?? 'off'} Â· ${describeSurface()}`
+      lastPaint = revealing ? `${themeOf()?.id ?? 'off'} · revealing` : `${themeOf()?.id ?? 'off'} · ${describeSurface()}`
     } catch (error) {
       lastPaint = `ERROR ${error?.message ?? String(error)}`
       throw error
@@ -361,8 +361,6 @@ export function apply(ctx) {
     revealRaf = undefined
     revealEl?.remove()
     revealEl = undefined
-    // (the fade is for the length of a switch; once there is no switch, colours must not lag behind)
-    doc?.documentElement?.removeAttribute?.(WIPE_ATTR)
   }
 
   // a hole of radius r at x,y: transparent (masked out) inside, opaque (kept) outside
@@ -380,7 +378,7 @@ export function apply(ctx) {
     const from = wall // the wall object the engine is about to throw away: scene, clock and look
     // The sky behind the characters is CSS on <html> (pageCss), not pixels in the canvas: without it
     // on the frame that stays on top, the background colour of the new theme shows up at once and the
-    // circle only wipes the characters â€” which is what "the new theme appears first" looked like.
+    // circle only wipes the characters - which is what "the new theme appears first" looked like.
     const sky = themeOf()?.vars?.['wall-sky']
 
     // nothing to reveal from (no wallpaper yet), or the person asked for less motion: just swap
@@ -424,7 +422,7 @@ export function apply(ctx) {
     const paintOld = (now) => {
       // The canvas still holds the frame that was on screen, so the first tick only starts the clock:
       // repainting it there would be a full scene paint for zero visible change, in the middle of the
-      // switch â€” the same stall as before, one frame later.
+      // switch - the same stall as before, one frame later.
       if (view.last === undefined) {
         view.last = now ?? 0
 
@@ -458,9 +456,6 @@ export function apply(ctx) {
     const started = globalThis.performance?.now?.() ?? 0
 
     // the only paint in the switch, and the only one that cannot be avoided: the new scene
-    // (the chrome travels to the new colours on the same clock instead of flipping in this frame;
-    // the attribute is removed with the circle, and its fade is a little shorter)
-    doc.documentElement?.setAttribute?.(WIPE_ATTR, '')
     revealing = true
     try {
       apply()
@@ -612,19 +607,19 @@ export function apply(ctx) {
       h('button', { key: size, type: 'button', onClick: () => api.setCell(size), style: chip(current.cell === size), 'aria-pressed': current.cell === size }, `${size}px`))),
     h('div', { style: row }, t('motion'), ...[['smooth', 'smooth'], ['grid', 'grid']].map(([value, label]) =>
       h('button', { key: value, type: 'button', onClick: () => api.setMotion(value), style: chip(current.motion === value), 'aria-pressed': current.motion === value }, t(label)))),
-    slider(t('speed'), current.speed, { min: 0.5, max: 12, step: 0.5, disabled: !current.enabled || !current.wallpaper, onChange: api.setSpeed, format: (v) => `${v}Ã—` }),
+    slider(t('speed'), current.speed, { min: 0.5, max: 12, step: 0.5, disabled: !current.enabled || !current.wallpaper, onChange: api.setSpeed, format: (v) => `${v}×` }),
     slider(t('veil'), current.veil, { min: 0, max: 1, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setVeil, format: (v) => `${Math.round(v * 100)}%` }),
     slider(t('scrim'), current.scrim, { min: 0, max: 0.85, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setScrim, format: (v) => `${Math.round(v * 100)}%` }),
     h('p', { style: { margin: '0 0 4px', color: 'var(--dsw-alias-label-tertiary)', fontSize: 11 } }, t('scrimHint')),
-    h('h3', { style: head }, `${t('wallpapers')} Â· ${THEMES.filter((x) => x.wallpaper).length}`),
+    h('h3', { style: head }, `${t('wallpapers')} · ${THEMES.filter((x) => x.wallpaper).length}`),
     h('div', { style: grid }, ...THEMES.filter((x) => x.wallpaper).map(tile)),
-    h('h3', { style: head }, `${t('colours')} Â· ${THEMES.filter((x) => !x.wallpaper).length}`),
+    h('h3', { style: head }, `${t('colours')} · ${THEMES.filter((x) => !x.wallpaper).length}`),
     h('div', { style: grid }, ...THEMES.filter((x) => !x.wallpaper).map(tile)))
   }
 
   // ---- the /theme palette: the picker, inside the composer, the way the reference does it ----------
   // Two ways in, one panel: the shell's own "/" popup can run the theme command (it closes, then the
-  // palette opens), or the prompt box itself carries "/theme". Inside it â† / â†’ choose, Enter applies,
+  // palette opens), or the prompt box itself carries "/theme". Inside it ← / → choose, Enter applies,
   // Esc closes. The field is the shell's, so the palette only reads its text and, while it is open,
   // takes those four keys; it writes back only to clear a "/theme" it put there itself.
   const EDITABLE = 'textarea, [contenteditable=true], [contenteditable=""], [role=textbox]'
@@ -778,7 +773,7 @@ export function apply(ctx) {
     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } },
       h('span', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, '/theme'),
       h('span', null, say('paletteTitle', 'ASCII wallpapers')),
-      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', 'â†µ apply Â· esc close'))),
+      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', '↵ apply · esc close'))),
     h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, lastPaint),
     h('div', { style: { display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
@@ -830,7 +825,7 @@ export function apply(ctx) {
         },
       },
       theme.id === settings.theme
-        ? h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-brand-primary)' } }, 'â—')
+        ? h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-brand-primary)' } }, '●')
         : null,
       theme.name)))),
     )
@@ -846,7 +841,7 @@ export function apply(ctx) {
 
     return h('button', {
       type: 'button',
-      title: `${theme?.name ?? label} â€” ${theme?.tagline ?? ''}`,
+      title: `${theme?.name ?? label} — ${theme?.tagline ?? ''}`,
       'aria-label': `${label}: ${theme?.name ?? ''}`,
       onClick: () => showPalette(true),
       style: {
@@ -865,8 +860,7 @@ export function apply(ctx) {
         border: '1px solid var(--dsw-alias-border-l2)',
       },
     },
-    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, theme?.name ?? label),
-    h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-label-tertiary)' } }, 'â–¾'))
+    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, theme?.name ?? label))
   }
 
   // One store per registration: the slot runtime creates its own instance from each handle.

@@ -59,13 +59,13 @@ switched off, reduced motion — swaps straight away. The copy is a sibling of t
 with the same `z-index: -1`, so it never covers the app's chrome, and the scrim is put back on top of
 it.
 
-**The app chrome travels with it.** Tokens are applied in one frame, so without help every surface,
-label and border would jump to the new theme while the wallpaper was still wiping — which reads as
-"the theme switched, then something happened". For the length of a switch `html` carries
-`data-theme-wipe`, and `pageCss` puts a **700 ms colour transition on everything** (background, text,
-borders, outline, fill/stroke; transform and opacity stay at 150 ms so hovers are not frozen). The
-attribute goes away with the circle, and a switch that cuts the circle short puts it away at once.
-`FADE_MS` in `src/sites.js` is the knob; keep it below `REVEAL_MS`.
+**The chrome does not fade.** It was tried: a 700 ms colour transition on every element for the
+length of a switch. It looks right and it is far too expensive — it repaints the whole app every
+frame on top of two canvases and the mask, and on a long session it stops keeping up altogether.
+Tokens are applied in one frame instead: the sidebar, labels and borders change in a cut while the
+wallpaper wipes. Making the chrome part of the circle properly needs a compositor-only effect (a
+View Transition snapshot with a `clip-path: circle()`), which freezes the wallpaper for the length of
+the wipe; that is the next thing to try if the cut still reads wrong.
 
 Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
 (id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat

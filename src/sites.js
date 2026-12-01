@@ -22,11 +22,6 @@ const SITE = {
 // One still frame instead of a moving wallpaper, when the person asked for less motion.
 const calm = () => root.dataset.reduceMotion === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The attribute client.js puts on <html> for the length of a switch: it turns the colour fade on.
-const WIPE_ATTR = 'data-theme-wipe';
-// A little shorter than the circle, so the fade has already finished when the wipe takes it away.
-const FADE_MS = 700;
-
 const rgba = (h, a) => `rgba(${rgb(h).map(v => Math.round(v * 255)).join(', ')}, ${a})`;
 
 // The CSS a wallpaper needs in the page. No url(), @import or backslashes: the same rules as upstream.
@@ -47,15 +42,9 @@ ${SITE.composer} { background: var(--wall-glass) !important; backdrop-filter: bl
   background: var(--wall-glass) !important; border-right: 1px solid var(--wall-rim) !important;
   backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
 }
-/* While a theme switch is in flight the tokens change in one go, which flips every surface in a single
-   frame. This is the only reason the app looked like it switched before the wallpaper did: for the ~0.7 s
-   the attribute is on <html>, colours travel to the new theme instead of jumping to it. */
-html[${WIPE_ATTR}] *, html[${WIPE_ATTR}] *::before, html[${WIPE_ATTR}] *::after {
-  transition: background-color ${FADE_MS}ms ease, color ${FADE_MS}ms ease,
-    border-color ${FADE_MS}ms ease, outline-color ${FADE_MS}ms ease,
-    fill ${FADE_MS}ms ease, stroke ${FADE_MS}ms ease,
-    transform 150ms ease, opacity 150ms ease !important;
-}
+/* No colour transition for the switch: a transition on every element repaints the whole app for every
+   frame of the wipe, on top of two canvases, and on a long session it simply does not keep up. The
+   chrome changes in one frame instead, which is a cut, but a cut that keeps its frame rate. */
 ` : ''}`;
 
 /**
