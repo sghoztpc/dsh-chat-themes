@@ -1,5 +1,5 @@
 // Boots the plugin's client half the way the harness does: calls apply(ctx) with stub services and a
-// stub DOM, then lets the effects run. This is the test that catches "it would throw on page load" —
+// stub DOM, then lets the effects run. This is the test that catches "it would throw on page load" -
 // the shared-scope bundle cannot be exercised any other way, and a client plugin that throws while
 // mounting takes its whole slot with it.
 
@@ -284,6 +284,37 @@ test('/theme is what opens the palette: a command row, and the typed form', () =
   for (const text of ['/themes', 'hello /theme', '/ theme', '']) assert.equal(api.PICKER.test(text), false, text)
 })
 
+test('every surface the shipped CSS paints is handed a theme colour', () => {
+  // (the registry lists 33 tokens; the app's own CSS declares 182 --dsw-* names. The ones below were
+  // the visible gap: menu, settings and usage cards, the New Session button, tooltips, elevation
+  // strokes and scrollbars stayed on the app's dark values whatever theme was on.)
+  const { calls } = boot({ settings: { theme: 'cloud-drift', wallpaper: true } })
+  const tokens = calls.tokens[0].tokens
+  const wanted = [
+    '--dsw-specific-menu',
+    '--dsw-alias-settings-card-fill',
+    '--dsw-alias-settings-card-stroke',
+    '--dsw-alias-card-fill',
+    '--dsw-alias-button-primary-fill',
+    '--dsw-alias-button-primary-hover',
+    '--dsw-alias-button-elevated-fill',
+    '--dsw-alias-label-primary-inverted',
+    '--dsw-alias-label-on-color',
+    '--dsw-elevation-stroke-color',
+    '--dsw-alias-tooltip-bg',
+    '--dsw-specific-input-major',
+    '--dsw-specific-sidebar-glass-fill',
+    '--dsw-alias-scrollbar-bg-l1',
+    '--dsw-alias-link',
+  ]
+
+  for (const name of wanted) {
+    assert.ok(tokens[name], `${name} is never set, so that surface keeps the app's own colour`)
+    assert.match(tokens[name].dark, /^(#[0-9a-f]{6}|rgba?\()/i, `${name} is not a colour`)
+    assert.equal(tokens[name].light, tokens[name].dark)
+  }
+})
+
 test('turning the wallpaper off takes the layer away too', () => {
   const { doc } = boot({ settings: { theme: 'aurora', wallpaper: false, scrim: 0.3 } })
   const scrim = doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-scrim')
@@ -442,3 +473,4 @@ test('reduced motion never starts the circle', () => {
   actions.setTheme('aurora', { x: 10, y: 10 })
   assert.equal(revealOf(doc), undefined)
 })
+

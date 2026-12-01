@@ -177,6 +177,24 @@ describe('harness tokens', () => {
     return (hi + 0.05) / (lo + 0.05)
   }
 
+  test('the labels that sit on a filled surface stay readable on it', () => {
+    // (the app puts label-primary-inverted inside button-contrast-fill, and label-on-color inside
+    // brand-primary: both are solid pairs, so a theme that gets them wrong is unreadable, not just ugly)
+    for (const t of THEMES.filter((x) => x.bg)) {
+      const tokens = buildTokens(t, { wallpaper: true })
+      const pairs = [
+        ['--dsw-alias-label-primary-inverted', '--dsw-alias-button-contrast-fill'],
+        ['--dsw-alias-label-on-color', '--dsw-alias-brand-primary'],
+      ]
+
+      for (const [label, fill] of pairs) {
+        const ratio = contrast(tokens[label].dark, tokens[fill].dark)
+
+        assert.ok(ratio >= 4.5, `${t.id}: ${label} on ${fill} is ${ratio.toFixed(1)}:1`)
+      }
+    }
+  })
+
   test('every theme gives light and dark values for every token', () => {
     for (const t of THEMES.filter((x) => x.bg)) {
       const tokens = buildTokens(t, { wallpaper: true })
@@ -204,23 +222,15 @@ describe('harness tokens', () => {
     }
   })
 
-  test('every token is one the harness theme provider declares', () => {
-    // (the list the running client reports through the Theme inspect provider, 2026-12-01)
-    const known = new Set([
-      '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-bg-layer-3',
-      '--dsw-alias-bg-module-platform', '--dsw-alias-bg-overlay', '--dsw-alias-border-l1', '--dsw-alias-border-l2',
-      '--dsw-alias-border-l3', '--dsw-alias-border-l4', '--dsw-alias-brand-primary', '--dsw-alias-button-info-fill',
-      '--dsw-alias-button-info-hover', '--dsw-alias-interactive-bg-active', '--dsw-alias-interactive-bg-hover',
-      '--dsw-alias-interactive-bg-hover-accent', '--dsw-alias-interactive-bg-hover-solid', '--dsw-alias-label-caption',
-      '--dsw-alias-label-dimmed', '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
-      '--dsw-alias-label-tertiary', '--dsw-alias-markdown-inline-code', '--dsw-alias-state-business-primary',
-      '--dsw-alias-state-business-tertiary', '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary',
-      '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary', '--dsw-specific-bubble',
-      '--dsw-specific-bubble-highlight', '--dsw-specific-sidebar-fill', '--dsw-specific-sidebar-nav-item-active',
-      '--dsw-specific-sidebar-nav-item-active-accent', '--dsw-specific-sidebar-nav-item-hover',
-      '--dsw-static-deepseek-200', '--dsw-static-deepseek-450', '--dsw-static-deepseek-500',
-    ])
+  test('every token is one the running app actually declares', () => {
+    // The registry the Theme provider lists (38 names) is narrower than the CSS the app ships, and a
+    // token set from the registry alone left the menu, the settings cards and the New Session button on
+    // the app's own colours. The fixture is every --dsw-* name the shipped CSS declares, scanned out of
+    // resources/app.asar; a token that is not in it would be a name nothing paints.
+    const fixture = JSON.parse(readFileSync(join(ROOT, 'test', 'fixtures', 'harness-tokens.json'), 'utf8'))
+    const known = new Set(fixture.names)
 
+    assert.ok(known.size >= 180, `the fixture only knows ${known.size} names`)
     for (const t of api.THEMES.filter((x) => x.bg)) {
       for (const name of Object.keys(api.buildTokens(t, { wallpaper: true }))) assert.ok(known.has(name), `${t.id}: unknown token ${name}`)
     }
