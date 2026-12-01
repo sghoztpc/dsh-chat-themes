@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v25'
+const BUILD = 'v26'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -70,7 +70,7 @@ const themeMatches = (theme, query) => {
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
 // half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 - the
 // reference shows the wallpaper at full strength - and is there for when text is hard to read.
-const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0, reveal: false }
+const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0, reveal: true }
 
 const en = {
   nav: 'Chat themes',
@@ -129,11 +129,9 @@ function normalize(raw) {
     speed: number(s.speed, LOOK.speed, .1, 16),
     veil: number(s.veil, LOOK.veil, 0, 1),
     scrim: number(s.scrim, LOOK.scrim, 0, .85),
-    // (the circle over the whole window: on. Keep the guards around it -- a view transition that stalls
-    // must never be able to swallow a switch.)
-    // (off unless asked for: in this shell a stalled view transition leaves the window showing a stale
-    // snapshot, and a theme that never appears is worse than no animation)
-    reveal: s.reveal === true,
+    // (the circle over the whole window: on, unless it has been switched off. The reveal runs inside
+    // startViewTransition with a watchdog, so a stalled transition can never swallow a switch.)
+    reveal: s.reveal !== false,
   }
 }
 
@@ -736,7 +734,7 @@ export function apply(ctx) {
     pickTheme(index, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
   }
 
-  const PER_ROW = 11 // 22 wallpapers = two even rows; up/down move by this many
+  const PER_ROW = 8 // 22 wallpapers = three rows; up/down move by this many
 
   function ThemePalette({ t }) {
     const say = (key, fallback) => (typeof t === 'function' ? t(key) : fallback)
@@ -755,6 +753,34 @@ export function apply(ctx) {
     // what was on when the palette opened: Esc puts it back, like canto's picker
     const revertRef = React.useRef(settings.theme)
 
+    // Typing "/theme" in the prompt box opens it: the loss of this watcher is what made the typed route
+    // stop working when the picker was rebuilt. (The shell's own "/" popup is the other way in.)
+    React.useEffect(() => {
+      let bound
+      let sync = () => {}
+      const bind = () => {
+        const field = fieldOf()
+
+        if (!field || field === bound) return
+        if (bound?.removeEventListener) bound.removeEventListener('input', sync, true)
+        bound = field
+        sync = () => {
+          if (PICKER.test(textOf(field))) showPalette(true)
+        }
+        field.addEventListener('input', sync, true)
+        sync()
+      }
+
+      bind()
+      // (the shell can swap the composer element under us: re-check when focus moves)
+      doc?.addEventListener?.('focusin', bind, true)
+
+      return () => {
+        doc?.removeEventListener?.('focusin', bind, true)
+        if (bound?.removeEventListener) bound.removeEventListener('input', sync, true)
+      }
+    }, [])
+
     React.useEffect(() => {
       if (!open) return
       const index = PICKER_THEMES.findIndex((theme) => theme.id === settings.theme)
@@ -763,13 +789,20 @@ export function apply(ctx) {
       setAt(Math.max(0, index))
     }, [open])
 
+    const tileAt = (index) => doc?.querySelectorAll?.('[data-chat-themes-palette] [role=option]')?.[index]
+
     const choose = (index) => {
-      const theme = PICKER_THEMES[(index + PICKER_THEMES.length) % PICKER_THEMES.length]
+      const clamped = Math.max(0, Math.min(PICKER_THEMES.length - 1, index))
+      const theme = PICKER_THEMES[clamped]
 
       if (!theme) return
-      atRef.current = (index + PICKER_THEMES.length) % PICKER_THEMES.length
-      setAt(atRef.current)
-      update({ theme: theme.id }, originOf(doc?.querySelector?.('[data-chat-themes-palette]')))
+      atRef.current = clamped
+      setAt(clamped)
+      // the circle grows out of the tile that was chosen, for the arrows as much as for a click
+      const rect = tileAt(clamped)?.getBoundingClientRect?.()
+      const origin = rect && rect.width ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined
+
+      update({ theme: theme.id }, origin)
     }
 
     // canto keeps the focus in the composer's input and listens there (public/composer.js: the picker is
@@ -843,8 +876,8 @@ export function apply(ctx) {
       h('b', { style: { fontWeight: 600 } }, PICKER_THEMES[at]?.name ?? ''),
       h('span', { style: { color: 'var(--dsw-alias-label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } }, PICKER_THEMES[at]?.tagline ?? ''),
       h('span', { style: { marginLeft: 'auto', flex: 'none', color: 'var(--dsw-alias-label-tertiary)', fontSize: 10 } }, '←↑↓→ choose · ↵ keep · esc undo')),
-    // dense: 11 swatches to a row (two rows for 22), previews only; the ring is the highlight
-    h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, gap: 4 } },
+    // 8 to a row: big enough to recognise a scene, small enough that the whole set is three rows
+    h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, gap: 6 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
         key: theme.id,
         type: 'button',
@@ -861,19 +894,30 @@ export function apply(ctx) {
           minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
-          padding: 1,
+          gap: 2,
+          padding: 2,
           cursor: 'pointer',
           color: 'inherit',
           font: 'inherit',
+          textAlign: 'center',
           background: index === at ? 'var(--dsw-alias-bg-layer-3)' : 'transparent',
           border: '2px solid ' + (index === at ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l2)'),
-          borderRadius: 5,
+          borderRadius: 7,
         },
       },
       h(Preview, { theme, wide: true }),
-      // the theme that is on gets a small bar under its preview; no per-tile captions
-      h('span', { 'aria-hidden': true, style: { height: 2, borderRadius: 1, background: theme.id === settings.theme ? 'var(--dsw-alias-brand-primary)' : 'transparent' } })))),
+      h('span', {
+        style: {
+          fontSize: 10,
+          lineHeight: 1.15,
+          padding: '0 1px',
+          maxWidth: '100%',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          color: theme.id === settings.theme ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-secondary)',
+        },
+      }, theme.id === settings.theme ? '✓ ' + theme.name : theme.name)))),
     )
   }
 
