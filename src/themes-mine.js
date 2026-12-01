@@ -25,4 +25,13 @@ THEMES.push(
   live('cappuccino', 'Cappuccino', 'A cup of coffee on a warm ruled page, steam curling up',
     ['#fff7eb', '#3a2214', '#b5733c'], 'radial-gradient(120% 100% at 30% 20%, #fffdf7, #fbf0dd 60%, #f3e6cf)',
     'rgba(255, 247, 235, .62)', 'rgba(181, 115, 60, .28)'),
+  live('e-ink-study', 'E-Ink Study', 'Text on warm paper, red pencil in the margin, a page that redraws',
+    ['#f2ece1', '#2c221e', '#b0463c'], 'radial-gradient(120% 100% at 40% 10%, #f7f2e8, #efe7d8 65%, #e6dccb)',
+    'rgba(242, 236, 225, .66)', 'rgba(176, 70, 60, .26)'),
+  live('catppuccin-mocha', 'Catppuccin Mocha', 'A warm violet night: soft mauve waves, sparks drifting up',
+    ['#181825', '#cdd6f4', '#cba6f7'], 'radial-gradient(120% 100% at 50% 0%, #2a2438, #181825 60%, #11111b)',
+    'rgba(24, 24, 37, .68)', 'rgba(203, 166, 247, .3)'),
+  live('rose-pine-sakura', 'Rosé Pine Sakura', 'Petals falling past a bare branch, a low moon behind it',
+    ['#232136', '#e0def4', '#ea9a97'], 'linear-gradient(#1b1a2b, #232136 55%, #2c2841)',
+    'rgba(35, 33, 54, .66)', 'rgba(234, 154, 151, .3)'),
 );
