@@ -43,18 +43,20 @@ Everything else is new, because the repo is a browser extension and this is a ha
 ## Where it lives
 
 **The picker is the `/theme` palette in the prompt box**, the way the reference does it: one row of
-thumbnail previews above the composer, `←`/`→` choose, `Enter` applies, `Esc` closes, with the
-`/theme · ASCII wallpapers · ↵ apply · esc close` header line. Two ways in: the shell's own slash
+**live** thumbnail previews above the composer, `←`/`→` choose, `Enter` applies, `Esc` closes, with
+the `/theme · ASCII wallpapers · ↵ apply · esc close` header line. Two ways in: the shell's own slash
 popup lists `/theme` (an action contribution, `ctx.get('commandUi').register`), and typing `/theme`
 in the box opens the same palette directly. A build with no `commandUi` service keeps the typed form.
+Next to the send button there is also a **chip with the theme that is on** (`Moonlit ▾`), which
+opens the palette on a click.
 
-Slot: `conversation.input.overlay`, id `dsh-chat-themes-palette`. There is no sidebar row and no
-main panel any more; **Settings → Chat themes** keeps the fine controls only: wallpaper on/off,
-**cell size** (14 / 18 / 22 px, and a scene may ask for a smaller maximum), **motion** (smooth, or
-cell by cell, which snaps objects to whole cells), **speed**, the **veil** band behind the prompt box,
-and the **readability layer** (below). Saved in this browser (`localStorage`, key
-`dsh-chat-themes:v1`). With reduced motion the wallpaper paints one still frame and never starts
-the loop.
+Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
+(id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat
+themes** keeps the fine controls only: wallpaper on/off, **cell size** (12 / 14 / 18 / 22 px, and a
+scene may ask for a smaller maximum), **motion** (smooth, or cell by cell, which snaps objects to
+whole cells), **speed**, the **veil** band behind the prompt box, and the **readability layer**
+(below). Saved in this browser (`localStorage`, key `dsh-chat-themes:v1`). With reduced motion the
+wallpaper paints one still frame, the previews stay still, and the loop never starts.
 
 **The readability layer** is a see-through `<div id="dsh-chat-themes-scrim">` between the wallpaper and
 the app: same `z-index: -1` as the canvas, appended after it, filled with the theme's background at

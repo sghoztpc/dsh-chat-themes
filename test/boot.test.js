@@ -178,7 +178,7 @@ function boot({ settings } = {}) {
   return { api, ctx, calls, doc, storage }
 }
 
-test('apply() mounts without throwing and registers the two slots', () => {
+test('apply() mounts without throwing and registers the three slots', () => {
   const { api, calls } = boot()
 
   assert.equal(typeof api.apply, 'function')
@@ -186,9 +186,10 @@ test('apply() mounts without throwing and registers the two slots', () => {
   assert.equal(calls.locales[0], 'dsh.chat-themes')
   const names = calls.slots.map((s) => s.name).sort()
 
-  // (the /theme palette in the composer, and the fine controls under Settings)
-  assert.equal(names.join(','), 'conversation.input.overlay,settings.section')
+  // (the /theme palette, the chip beside send, and the fine controls under Settings)
+  assert.equal(names.join(','), 'conversation.input.overlay,conversation.input.right,settings.section')
   assert.equal(calls.slots.find((s) => s.name === 'conversation.input.overlay').def.id, 'dsh-chat-themes-palette')
+  assert.equal(calls.slots.find((s) => s.name === 'conversation.input.right').def.id, 'dsh-chat-themes-chip')
   assert.equal(calls.slots.find((s) => s.name === 'settings.section').def.id, 'dsh-chat-themes')
   for (const slot of calls.slots) {
     assert.equal(typeof slot.component, 'function', slot.name)
