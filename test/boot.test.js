@@ -392,8 +392,9 @@ test('with the wallpaper switched off the theme is still coloured, but opaque', 
  * Boot, then give the page the two things a view transition needs: document.startViewTransition and
  * Element.animate. Both are recorded so the test can look at what the plugin asked for.
  */
-function bootForTransition(options) {
-  const booted = boot(options)
+function bootForTransition(options = {}) {
+  // (the circle is off by default: it has to be asked for, so every one of these boots with it on)
+  const booted = boot({ ...options, settings: { ...options.settings, reveal: true } })
   const actions = booted.calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
   const seen = { transitions: 0, applied: 0, skipped: 0, animate: null }
 
@@ -412,6 +413,21 @@ function bootForTransition(options) {
 
   return { ...booted, actions, seen }
 }
+
+test('by default a switch is a direct switch, with no view transition', () => {
+  // (the circle is off unless asked for: in this shell a view transition can leave the window showing a
+  // picture of itself, which is worse than no animation)
+  const { calls, doc } = boot({ settings: { theme: 'moonlit' } })
+  const actions = calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
+  let transitions = 0
+
+  doc.startViewTransition = () => { transitions += 1; return { ready: Promise.resolve(), finished: Promise.resolve() } }
+  const before = calls.tokens.length
+
+  actions.setTheme('aurora', { x: 10, y: 10 })
+  assert.equal(transitions, 0, 'the circle ran although it was not asked for')
+  assert.equal(calls.tokens.length, before + 1, 'the theme did not change')
+})
 
 test('a theme switch is one view transition, clipped to a circle from the tile that was clicked', async () => {
   const { api, actions, calls, seen } = bootForTransition()
