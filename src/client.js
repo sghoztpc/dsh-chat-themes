@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v27'
+const BUILD = 'v28'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -205,7 +205,8 @@ export function apply(ctx) {
   }
 
   // One preview canvas: the palette's little scene and the Settings grid use the same component.
-  function Preview({ theme, width = 68, wide = false }) {
+  // (ratio: width / height. The palette uses a wide strip so a row stays short; Settings keeps 16:9)
+  function Preview({ theme, width = 68, wide = false, ratio = 16 / 9 }) {
     const ref = React.useRef(null)
 
     React.useEffect(() => {
@@ -217,13 +218,13 @@ export function apply(ctx) {
     return h('canvas', {
       ref,
       width: 160,
-      height: 90,
+      height: Math.round(160 / ratio),
       'aria-hidden': true,
       style: {
         display: 'block',
         width: wide ? '100%' : width,
         height: 'auto',
-        aspectRatio: '16 / 9',
+        aspectRatio: String(ratio),
         borderRadius: 4,
         background: theme?.vars?.['wall-sky'] ?? theme?.bg,
       },
@@ -734,7 +735,7 @@ export function apply(ctx) {
     pickTheme(index, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
   }
 
-  const PER_ROW = 8 // 24 wallpapers = three rows; up/down move by this many
+  const PER_ROW = 12 // 24 wallpapers = two rows; up/down move by this many
 
   function ThemePalette({ t }) {
     const say = (key, fallback) => (typeof t === 'function' ? t(key) : fallback)
@@ -876,8 +877,8 @@ export function apply(ctx) {
       h('b', { style: { fontWeight: 600 } }, PICKER_THEMES[at]?.name ?? ''),
       h('span', { style: { color: 'var(--dsw-alias-label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } }, PICKER_THEMES[at]?.tagline ?? ''),
       h('span', { style: { marginLeft: 'auto', flex: 'none', color: 'var(--dsw-alias-label-tertiary)', fontSize: 10 } }, '←↑↓→ choose · ↵ keep · esc undo')),
-    // three tight rows: every wallpaper without a scrollbar, still large enough to recognise
-    h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, gap: 4 } },
+    // two short rows: wide 2:1 strips keep each row low, and every tile still has its name
+    h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, gap: 3 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
         key: theme.id,
         type: 'button',
@@ -905,7 +906,7 @@ export function apply(ctx) {
           borderRadius: 6,
         },
       },
-      h(Preview, { theme, wide: true }),
+      h(Preview, { theme, wide: true, ratio: 2 }),
       h('span', {
         style: {
           fontSize: 9,
