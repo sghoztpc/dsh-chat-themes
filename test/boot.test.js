@@ -249,6 +249,18 @@ test('choosing another theme repaints the colours and the wallpaper', () => {
   assert.equal(sakura['--dsw-alias-brand-primary'].dark, '#e0567f')
 })
 
+test('the colours are painted twice: as !important CSS and through the token API', () => {
+  const { doc, calls } = boot()
+  const styles = doc.head.children.filter((el) => el.tagName === 'STYLE')
+  const css = styles[styles.length - 1]?.textContent ?? ''
+
+  // (the reference's own route: a stylesheet that wins over the shell's declarations)
+  assert.match(css, /--dsw-alias-bg-base:[^;]+!important/)
+  assert.match(css, /--wall-sky:/)
+  // (and the harness route, for anything that reads the registry)
+  assert.equal(calls.tokens.length, 1)
+})
+
 test('/theme is what opens the palette: a command row, and the typed form', () => {
   const { api, calls } = boot()
   const command = calls.commands.find((row) => row.name === 'theme')
