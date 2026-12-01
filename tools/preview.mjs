@@ -41,7 +41,7 @@ const page = `<!doctype html>
   canvas { display: block; width: ${W}px; height: ${H}px; border-radius: 6px; }
   figcaption { padding: 4px 0 0; color: #a8a8b4; }
 </style>
-<h1>dsh-chat-themes: 16 wallpapers (12 from Aohkne/ai-chat-themes, 4 samples)</h1>
+<h1>dsh-chat-themes: 19 wallpapers (12 from Aohkne/ai-chat-themes, 7 samples)</h1>
 <div class="grid" id="grid"></div>
 <script>window.__ModuleLoader__ = { load: (entry) => { window.__plugin = entry.factory(() => ({})) } }</script>
 <script>${bundle}</script>

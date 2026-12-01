@@ -16,4 +16,13 @@ THEMES.push(
   live('paper-boats', 'Paper Boats', 'Folded paper boats drifting out on a dusk harbour',
     ['#07313a', '#e9f4f2', '#e8a13c'], 'radial-gradient(120% 90% at 72% 12%, #1b4a5e, #0a2e3c 55%, #05232c)',
     'rgba(7, 49, 58, .6)', 'rgba(232, 161, 60, .3)'),
+  live('amber-crt', 'Amber CRT', 'A phosphor monitor idling: scanlines, a sweep, a blinking prompt',
+    ['#1a1610', '#ffd782', '#ffb000'], 'radial-gradient(120% 100% at 50% 40%, #241d12, #1a1610 60%, #120f0a)',
+    'rgba(26, 22, 16, .66)', 'rgba(255, 176, 0, .28)'),
+  live('tokyo-rain', 'Tokyo Rain', 'A night skyline in the rain, two neon signs glowing',
+    ['#12131c', '#c0caf5', '#7aa2f7'], 'linear-gradient(#0a0b12, #14161f 45%, #1b1d2b)',
+    'rgba(18, 19, 28, .66)', 'rgba(122, 162, 247, .3)'),
+  live('cappuccino', 'Cappuccino', 'A cup of coffee on a warm ruled page, steam curling up',
+    ['#fff7eb', '#3a2214', '#b5733c'], 'radial-gradient(120% 100% at 30% 20%, #fffdf7, #fbf0dd 60%, #f3e6cf)',
+    'rgba(255, 247, 235, .62)', 'rgba(181, 115, 60, .28)'),
 );
