@@ -14,6 +14,9 @@
 export const inject = ['slots', 'locale', 'theme']
 
 const SOURCE = 'dsh-chat-themes'
+// Shown in the palette's header line with the last paint result, so it is possible to tell which build
+// the running window actually loaded (a client bundle can outlive a refresh).
+const BUILD = 'v10'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -707,7 +710,7 @@ export function apply(ctx) {
       h('span', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, '/theme'),
       h('span', null, say('paletteTitle', 'ASCII wallpapers')),
       h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', '↵ apply · esc close'))),
-    h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, lastPaint),
+    h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR|refused/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, `${BUILD} · ${lastPaint}`),
     h('div', { style: { display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
         key: theme.id,
