@@ -442,6 +442,22 @@ test('a theme switch is one view transition, clipped to a circle from the tile t
   assert.ok(Math.abs(radius(frames[frames.length - 1]) - full) < 0.001, 'the circle does not reach the far corner')
 })
 
+test('a transition that never ends is torn down instead of freezing the window', () => {
+  const { actions, doc, timers, seen } = bootForTransition()
+
+  doc.startViewTransition = () => ({
+    ready: Promise.resolve(), finished: new Promise(() => {}), skipTransition() { seen.skipped += 1 },
+  })
+  actions.setTheme('aurora', { x: 10, y: 10 })
+  // (timer 0 is the "apply anyway" guard, timer 1 is the watchdog for a snapshot left up)
+  const skip = timers[1]
+
+  assert.equal(typeof skip, 'function', 'no watchdog was armed: a stalled transition would leave a frozen picture')
+
+  skip()
+  assert.equal(seen.skipped, 1)
+})
+
 test('without the View Transition API the theme still switches', () => {
   const booted = boot()
   const actions = booted.calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
@@ -469,7 +485,7 @@ test('a view transition that never gets going still changes the theme, once', ()
   actions.setTheme('aurora', { x: 10, y: 10 })
   assert.equal(calls.tokens.length, before, 'the theme was applied before the safety timer')
 
-  const fire = timers.at(-1)
+  const fire = timers[0] // (armed before the watchdog)
 
   assert.equal(typeof fire, 'function', 'no safety timer was armed')
   fire()
