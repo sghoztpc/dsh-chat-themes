@@ -252,6 +252,13 @@ export function apply(ctx) {
     paintStyle(t)
     // (the theme's colours always apply; `walling` only decides whether the big surfaces see through)
     paintTokens(t, walling)
+    for (const tick of paletteTicks) {
+      try {
+        tick((n) => n + 1)
+      } catch {
+        paletteTicks.delete(tick)
+      }
+    }
 
     if (walling) surfaces()
     if (surfacesTimer && !walling) {
@@ -586,6 +593,9 @@ export function apply(ctx) {
   let paletteOpen = false
   let clickTrace = 'no clicks yet'
   let keyTrace = 'no keys yet'
+  // (every mounted palette re-renders after a paint: the header line and the ring are plain values, so a
+  // stale render is indistinguishable from "nothing happened")
+  const paletteTicks = new Set()
   const paletteListeners = new Set()
   const showPalette = (open) => {
     paletteOpen = open
@@ -708,6 +718,11 @@ export function apply(ctx) {
 
         atRef.current = next
         setAt(next)
+        try {
+          tileRefs.current[next]?.focus?.({ preventScroll: true })
+        } catch {
+          // (focus is a bonus: the update below is what changes the theme)
+        }
         update({ theme: PICKER_THEMES[next]?.id ?? settings.theme }, originOf(tileAt(next)))
       }
 
@@ -737,15 +752,29 @@ export function apply(ctx) {
     // The palette takes focus when it opens, so the keys are its own: the shell's composer never sees
     // them. The window listener is kept for the case where the shell takes the focus straight back.
     const rootRef = React.useRef(null)
+    const tileRefs = React.useRef([])
+    const [, setTick] = React.useState(0)
+
+    React.useEffect(() => {
+      paletteTicks.add(setTick)
+
+      return () => paletteTicks.delete(setTick)
+    }, [])
 
     React.useEffect(() => {
       if (!open) return undefined
       const target = globalThis ?? doc
 
+      // (focus the tile, not the panel: a focused button takes Enter natively, which no shell handler can
+      // swallow, and the arrows are handled on their way up through the panel)
       try {
-        rootRef.current?.focus?.({ preventScroll: true })
+        tileRefs.current[atRef.current]?.focus?.({ preventScroll: true })
       } catch {
-        // (an element that cannot take focus still gets the window listener below)
+        try {
+          rootRef.current?.focus?.({ preventScroll: true })
+        } catch {
+          // (an element that cannot take focus still gets the window listener below)
+        }
       }
       target.addEventListener('keydown', onKey, true)
 
@@ -784,7 +813,7 @@ export function apply(ctx) {
       h('span', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, '/theme'),
       h('span', null, say('paletteTitle', 'ASCII wallpapers')),
       h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', '↵ apply · esc close'))),
-    h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR|refused/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, `${BUILD} Â· #${picks} Â· ${keyTrace} Â· ${clickTrace} Â· ${lastPaint}`),
+    h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR|refused/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, `${BUILD} · #${picks} · ${keyTrace} · ${clickTrace} · ${lastPaint}`),
     h('div', { style: { display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
         key: theme.id,
@@ -792,6 +821,7 @@ export function apply(ctx) {
         role: 'option',
         'aria-selected': index === at,
         tabIndex: -1,
+        ref: (node) => { tileRefs.current[index] = node },
         title: theme.tagline ?? '',
         onMouseEnter: () => setAt(index),
         onClick: (event) => {
