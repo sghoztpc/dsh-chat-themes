@@ -622,16 +622,22 @@ export function apply(ctx) {
     }
   }, 'dsh-chat-themes: theme and wallpaper')
 
+  // One bad slot must not take the wallpaper down with it, so each registration is mounted on its own.
+  const mount = (key, component, extra) => {
+    try {
+      ctx.slots.inject(key, () => ctx.slots.register(slotEntry(key, extra), component))
+    } catch {
+      // (an older or newer shell without this seat: the rest of the plugin still runs)
+    }
+  }
+
   // The picker lives in the prompt box now (type /theme). Settings keeps the fine controls.
-  ctx.slots.inject('conversation.input.overlay', () =>
-    ctx.slots.register(slotEntry('conversation.input.overlay', { id: 'dsh-chat-themes-palette', order: 30 }), ThemePalette))
+  mount('conversation.input.overlay', ThemePalette, { id: 'dsh-chat-themes-palette', order: 30 })
 
   // The chip beside the send button: the theme that is on, and a click into the palette.
-  ctx.slots.inject('conversation.input.right', () =>
-    ctx.slots.register(slotEntry('conversation.input.right', { id: 'dsh-chat-themes-chip', order: 40 }), ThemeChip))
+  mount('conversation.input.right', ThemeChip, { id: 'dsh-chat-themes-chip', order: 40 })
 
-  ctx.slots.inject('settings.section', () =>
-    ctx.slots.register(slotEntry('settings.section', { id: PANEL_ID, order: 7 }), ChatThemesPage))
+  mount('settings.section', ChatThemesPage, { id: PANEL_ID, order: 7 })
 
   // The shell's own "/" popup lists /theme; running it opens the palette above the prompt box. This
   // is the reliable way in (Enter in the popup is the shell's to consume); typing /theme directly in
