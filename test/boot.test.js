@@ -42,6 +42,7 @@ function canvasContext() {
 }
 
 function element(tag = 'div') {
+  const contexts = new Map() // (a real canvas hands back the same context every time)
   const el = {
     tagName: tag.toUpperCase(),
     children: [],
@@ -64,7 +65,11 @@ function element(tag = 'div') {
     removeEventListener() {},
     querySelectorAll: () => [],
     getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, right: 0, top: 0, bottom: 0 }),
-    getContext: () => canvasContext(),
+    getContext: (kind = '2d') => {
+      if (!contexts.has(kind)) contexts.set(kind, canvasContext())
+
+      return contexts.get(kind)
+    },
   }
 
   return el
@@ -372,6 +377,9 @@ test('a wallpaper switch grows the new scene out of the tile that was clicked', 
   assert.match(copy.style.cssText, /position:fixed/)
   assert.match(copy.style.cssText, /pointer-events:none/)
   assert.match(copy.style.cssText, /z-index:-1/)
+  // (the sky lives in CSS on <html>, so the frame on top has to bring its own, or the new background
+  // colour shows through at once and the circle only wipes characters)
+  assert.match(copy.style.background, /^(radial|linear)-gradient\(/)
   // (the hole starts closed and is already in place before the copy is ever on screen)
   assert.equal(copy.style.maskImage, 'radial-gradient(circle at 120px 640px, transparent 0px, #000 1px)')
   // (it is the frame that was on screen, copied, not a second render)
@@ -395,6 +403,22 @@ test('a switch to a colour theme has no second frame, so it swaps straight away'
 
   actions.setTheme('sakura')
   assert.equal(revealOf(doc), undefined)
+})
+
+test('the old wallpaper keeps moving under the circle instead of freezing', () => {
+  // (a copied still frame is what "the wallpaper stopped, then something happened" looks like)
+  const { api, actions, doc, frames } = bootForReveal()
+
+  actions.setTheme('aurora', { x: 10, y: 10 })
+  const copy = revealOf(doc)
+  const seen = copy.getContext('2d').seen
+
+  assert.ok(seen.text > 0, 'the old scene was never drawn into the frame that is on top')
+
+  const painted = seen.text
+
+  frames.at(-1)(api.REVEAL_MS / 3)
+  assert.ok(seen.text > painted, 'the frame on top is a still: the scene stopped moving during the wipe')
 })
 
 test('a switch that cuts the circle short puts the copy away instead of leaving it up', () => {
