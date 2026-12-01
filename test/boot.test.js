@@ -414,10 +414,9 @@ function bootForTransition(options = {}) {
   return { ...booted, actions, seen }
 }
 
-test('by default a switch is a direct switch, with no view transition', () => {
-  // (the circle is off unless asked for: in this shell a view transition can leave the window showing a
-  // picture of itself, which is worse than no animation)
-  const { calls, doc } = boot({ settings: { theme: 'moonlit' } })
+test('with the circle switched off a theme change is a direct switch', () => {
+  // (the setting has to mean something: off means no snapshot at all, straight to the new theme)
+  const { calls, doc } = boot({ settings: { theme: 'moonlit', reveal: false } })
   const actions = calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
   let transitions = 0
 

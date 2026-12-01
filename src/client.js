@@ -29,7 +29,7 @@ const PICKER_THEMES = THEMES.filter((theme) => theme.wallpaper) // one thumbnail
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
 // half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 - the
 // reference shows the wallpaper at full strength - and is there for when text is hard to read.
-const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0, reveal: false }
+const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0, reveal: true }
 
 const en = {
   nav: 'Chat themes',
@@ -86,10 +86,9 @@ function normalize(raw) {
     speed: number(s.speed, LOOK.speed, .1, 16),
     veil: number(s.veil, LOOK.veil, 0, 1),
     scrim: number(s.scrim, LOOK.scrim, 0, .85),
-    // (the circle over the whole window: off by default. In this shell a view transition can leave the
-    // window showing its own snapshot, which reads as a plugin that stopped working, so it has to be
-    // asked for until that is understood.)
-    reveal: s.reveal === true,
+    // (the circle over the whole window: on. Keep the guards around it -- a view transition that stalls
+    // must never be able to swallow a switch.)
+    reveal: s.reveal !== false,
   }
 }
 
@@ -321,7 +320,18 @@ export function apply(ctx) {
     releaseTokens = () => {}
     // ("Default" has no colours of its own: it hands the harness's own tokens back)
     if (!t || !ok(t.bg) || !ok(t.text) || !ok(t.accent)) return
-    releaseTokens = ctx.theme.overrideTokens(SOURCE, buildTokens(t, { wallpaper: walling }))
+    try {
+      releaseTokens = ctx.theme.overrideTokens(SOURCE, buildTokens(t, { wallpaper: walling }))
+    } catch (error) {
+      // The same colours are already in the page as !important CSS (paintStyle), so a refusal from the
+      // API must not take the whole paint down with it -- that used to abort the switch silently.
+      lastPaint = `overrideTokens refused: ${error?.message ?? String(error)}`
+      try {
+        globalThis.console?.warn?.('dsh-chat-themes: overrideTokens refused, using the stylesheet only', error)
+      } catch {
+        // (nothing to log to is not a reason to lose the theme)
+      }
+    }
   }
 
   function clearAttributes() {
@@ -444,8 +454,19 @@ export function apply(ctx) {
     const swapping = next.theme !== settings.theme && settings.enabled && settings.wallpaper
       && Boolean(target?.wallpaper) && target?.wallpaper !== themeOf()?.wallpaper
 
-    if (swapping) revealTo(origin, () => commit(next))
-    else commit(next)
+    try {
+      if (swapping) revealTo(origin, () => commit(next))
+      else commit(next)
+    } catch (error) {
+      // A throw while painting used to leave the palette open and the theme unchanged, which reads as
+      // "the theme will not change" and hides the reason. Put the reason where the palette shows it.
+      lastPaint = `ERROR ${error?.message ?? String(error)}`
+      try {
+        globalThis.console?.error?.('dsh-chat-themes: the switch failed', error)
+      } catch {
+        // (a console that is not there is not a reason to lose the switch)
+      }
+    }
   }
 
   const bind = () => ({
