@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v14'
+const BUILD = 'v15'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -608,10 +608,20 @@ export function apply(ctx) {
 
     if (!theme) return
     update({ theme: theme.id }, origin)
-    showPalette(false)
+    closePalette()
+  }
+
+  /** Close the palette from anywhere, and leave the prompt box as it was before /theme was typed. */
+  function closePalette() {
     const field = fieldOf()
 
+    showPalette(false)
     if (field && PICKER.test(textOf(field))) clearField(field)
+    try {
+      field?.focus?.()
+    } catch {
+      // (a field that will not take focus is not a reason to leave the palette open)
+    }
   }
 
   /**
@@ -640,7 +650,16 @@ export function apply(ctx) {
         && event.clientY >= rect.top && event.clientY <= rect.bottom
     })
 
-    if (index < 0) return
+    if (index < 0) {
+      // A click that is not on a tile: if it is outside the palette and outside the chip that opens it,
+      // clicking away has to close it (re-clicking the chip toggles it, see ThemeChip).
+      const chip = doc?.querySelector?.('[data-chat-themes-chip]')
+      const inside = (el) => Boolean(el) && (palette.contains?.(el) === true || chip?.contains?.(el) === true)
+
+      if (paletteOpen && !inside(event.target) && !inside(top)) closePalette()
+
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     const rect = tiles[index].getBoundingClientRect()
@@ -650,20 +669,21 @@ export function apply(ctx) {
 
   function ThemePalette({ t }) {
     const say = (key, fallback) => (typeof t === 'function' ? t(key) : fallback)
-    const [fromText, setFromText] = React.useState(false)
-    const [fromCommand, setFromCommand] = React.useState(paletteOpen)
+    // One source of truth for "is it open": the module-level flag every instance subscribes to. Two
+    // sources (typed /theme and the chip) meant a close from one route could not close the other, which
+    // is why Enter did nothing and Esc was the only way out.
+    const [open, setOpen] = React.useState(paletteOpen)
     const [at, setAt] = React.useState(() => Math.max(0, PICKER_THEMES.findIndex((theme) => theme.id === settings.theme)))
     // Held key repeat beats React: a second press lands before the effect below has rebound with the
     // new `at`, so the walk reads and writes this ref instead of the state it was closed over.
     const atRef = React.useRef(at)
 
     atRef.current = at
-    const open = fromText || fromCommand
 
     React.useEffect(() => {
-      paletteListeners.add(setFromCommand)
+      paletteListeners.add(setOpen)
 
-      return () => paletteListeners.delete(setFromCommand)
+      return () => paletteListeners.delete(setOpen)
     }, [])
 
     // Opening it again starts on the theme that is actually on, so the ring never disagrees with
@@ -675,12 +695,15 @@ export function apply(ctx) {
       if (index >= 0) setAt(index)
     }, [open])
 
-    // Track the prompt box's text: "/theme" in it is the second way in.
+    // Track the prompt box's text: "/theme" in it is the second way in. Typing it opens the palette; a
+    // box that no longer says /theme and is not the source of the open state closes it again.
     React.useEffect(() => {
       const el = fieldOf()
 
       if (!el) return undefined
-      const sync = () => setFromText(PICKER.test(textOf(el)))
+      const sync = () => {
+        if (PICKER.test(textOf(el))) showPalette(true)
+      }
 
       el.addEventListener('input', sync, true)
       sync()
@@ -690,19 +713,6 @@ export function apply(ctx) {
 
     // The tiles of the row in render order: the arrow keys start the circle on the one they land on.
     const tileAt = (index) => doc?.querySelectorAll?.('[data-chat-themes-palette] [role=option]')?.[index]
-
-    const closePalette = () => {
-      const field = fieldOf()
-
-      showPalette(false)
-      setFromText(false)
-      if (field && PICKER.test(textOf(field))) clearField(field)
-      try {
-        field?.focus?.()
-      } catch {
-        // (a field that will not take focus is not a reason to leave the palette open)
-      }
-    }
 
     /** While it is open: the arrows walk the row and switch, Enter keeps and Esc closes. */
     const onKey = (event) => {
@@ -731,12 +741,12 @@ export function apply(ctx) {
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault()
         event.stopPropagation()
-        // (hovering a tile moves the ring without switching; Enter is the "apply" the header promises,
-        // so it paints the tile that is under the ring if that is not the one already on)
-        const picked = PICKER_THEMES[atRef.current]
+        // Enter is the "apply" the header promises: paint the tile under the ring (if that is not the one
+        // already on) and close. It goes through the same path as a click, so the two can never disagree.
+        const index = atRef.current
 
-        if (picked && picked.id !== settings.theme) update({ theme: picked.id }, originOf(tileAt(atRef.current)))
-        closePalette()
+        if (PICKER_THEMES[index]?.id !== settings.theme) pickTheme(index, originOf(tileAt(index)))
+        else closePalette()
 
         return undefined
       }
@@ -876,9 +886,11 @@ export function apply(ctx) {
 
     return h('button', {
       type: 'button',
+      'data-chat-themes-chip': true,
       title: `${theme?.name ?? label} — ${theme?.tagline ?? ''}`,
       'aria-label': `${label}: ${theme?.name ?? ''}`,
-      onClick: () => showPalette(true),
+      // (a toggle: pressing it again while the palette is up puts the palette away)
+      onClick: () => showPalette(!paletteOpen),
       style: {
         display: 'flex',
         alignItems: 'center',
