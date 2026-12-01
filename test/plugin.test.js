@@ -89,9 +89,9 @@ describe('the bundle', () => {
 describe('themes', () => {
   const { THEMES } = api
 
-  test('the 17 from the repo plus the 3 samples, and Default', () => {
-    assert.equal(THEMES.length, 28) // Default + 5 colour themes + 12 wallpapers, then the 10 samples
-    assert.equal(THEMES.filter((t) => t.wallpaper).length, 22) // 12 upstream + 10 samples
+  test('the 17 from the repo plus the 12 samples, and Default', () => {
+    assert.equal(THEMES.length, 30) // Default + 5 colour themes + 12 wallpapers, then the 12 samples
+    assert.equal(THEMES.filter((t) => t.wallpaper).length, 24) // 12 upstream + 12 samples
     assert.equal(THEMES.filter((t) => !t.wallpaper).length, 6) // Default + the 5 colour themes
     for (const t of THEMES) assert.equal(typeof t.name, 'string', t.id)
     for (const t of THEMES.filter((x) => x.bg)) {
@@ -106,10 +106,10 @@ describe('themes', () => {
       assert.ok(t.vars['wall-sky'], `${t.id} has no sky`)
       assert.ok(t.vars['wall-glass'], `${t.id} has no glass`)
     }
-    for (const id of ['ha-long', 'aurora', 'valve-radio', 'paper-boats', 'amber-crt', 'tokyo-rain', 'cappuccino', 'e-ink-study', 'catppuccin-mocha', 'rose-pine-sakura']) assert.ok(THEMES.some((t) => t.id === id), id)
+    for (const id of ['ha-long', 'aurora', 'valve-radio', 'paper-boats', 'amber-crt', 'tokyo-rain', 'cappuccino', 'e-ink-study', 'catppuccin-mocha', 'rose-pine-sakura', 'night-train', 'citrus-grove']) assert.ok(THEMES.some((t) => t.id === id), id)
   })
 
-  test('the ten samples sit next to the twelve: 22 scenes in all', () => {
+  test('the twelve samples sit next to the twelve: 24 scenes in all', () => {
     const sceneIds = Object.keys(api.SCENES).sort()
     const wallpaperIds = THEMES.filter((t) => t.wallpaper).map((t) => t.wallpaper).sort()
 

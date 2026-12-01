@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v26'
+const BUILD = 'v27'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -734,7 +734,7 @@ export function apply(ctx) {
     pickTheme(index, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
   }
 
-  const PER_ROW = 8 // 22 wallpapers = three rows; up/down move by this many
+  const PER_ROW = 8 // 24 wallpapers = three rows; up/down move by this many
 
   function ThemePalette({ t }) {
     const say = (key, fallback) => (typeof t === 'function' ? t(key) : fallback)
@@ -876,8 +876,8 @@ export function apply(ctx) {
       h('b', { style: { fontWeight: 600 } }, PICKER_THEMES[at]?.name ?? ''),
       h('span', { style: { color: 'var(--dsw-alias-label-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 } }, PICKER_THEMES[at]?.tagline ?? ''),
       h('span', { style: { marginLeft: 'auto', flex: 'none', color: 'var(--dsw-alias-label-tertiary)', fontSize: 10 } }, '←↑↓→ choose · ↵ keep · esc undo')),
-    // 8 to a row: big enough to recognise a scene, small enough that the whole set is three rows
-    h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, gap: 6 } },
+    // three tight rows: every wallpaper without a scrollbar, still large enough to recognise
+    h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${PER_ROW}, minmax(0, 1fr))`, gap: 4 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
         key: theme.id,
         type: 'button',
@@ -894,23 +894,23 @@ export function apply(ctx) {
           minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
-          padding: 2,
+          gap: 1,
+          padding: 1,
           cursor: 'pointer',
           color: 'inherit',
           font: 'inherit',
           textAlign: 'center',
           background: index === at ? 'var(--dsw-alias-bg-layer-3)' : 'transparent',
           border: '2px solid ' + (index === at ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l2)'),
-          borderRadius: 7,
+          borderRadius: 6,
         },
       },
       h(Preview, { theme, wide: true }),
       h('span', {
         style: {
-          fontSize: 10,
-          lineHeight: 1.15,
-          padding: '0 1px',
+          fontSize: 9,
+          lineHeight: 1.1,
+          padding: '0 1px 1px',
           maxWidth: '100%',
           overflow: 'hidden',
           textOverflow: 'ellipsis',

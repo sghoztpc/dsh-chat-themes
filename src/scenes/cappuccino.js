@@ -1,46 +1,95 @@
-// Cappuccino: a warm page with a cup on it. Crema ring, a saucer, three curls of steam rising and
-// drifting, a few coffee freckles. The one light theme in the set: warm paper instead of sky.
-const PAPER = '#fff7eb', RULE = '#efe2cd', INK = '#3a2214', CREMA = '#b5733c', FOAM = '#d9b98d'
-const CUP = { x: .6, y: .54, r: 4.4 }
+// Cappuccino, drawn the way the reference does it: a cup seen from above. Saucer, rim, crema, a milk
+// heart turning slowly inside it, cocoa dust, beans drifting past, sugar cubes, steam curling up.
+const CREAM = '#fffdf8', CREMA = '#faead6'
+const SAUCER_A = '#ecd6b6', SAUCER_B = '#ccae8a', CUP_SHADOW = '#96704e'
+const COFFEE_A = '#925a30', COFFEE_B = '#542e18'
 
-SCENES['cappuccino'] = {
+const cappSize = (cols) => Math.max(.55, cols / 84)
+
+SCENES.cappuccino = {
   cell: (x, y, cols, rows, t) => {
-    const cx = cols * CUP.x, cy = rows * CUP.y
-    const d = Math.hypot(x - cx, (y - cy) * 1.12)
+    const s = cappSize(cols)
+    const cx = cols * .62, cy = rows * .52
+    const saucer = 11.5 * s, rim = 8.6 * s, coffee = 7.3 * s
+    const dx = x - cx, dy = y - cy
+    const d = Math.hypot(dx, dy)
 
-    // the cup: a ring of crema, foam inside it, a saucer line under it
-    if (d <= CUP.r && d > CUP.r - 1.1) return { bg: CREMA, fg: INK, a: .85 }
-    if (d <= CUP.r - 1.1) {
-      if (hash(x, y, 2) > .55) return { bg: FOAM, fg: INK, a: .5 + .2 * hash(x, y, 5) }
-      return { bg: CREMA, fg: INK, a: .3 }
+    // the handle, wrapping round the lower right
+    const ang = Math.atan2(dy, dx)
+    if (ang > .35 && ang < 1.25 && d > rim + .4 * s && d < rim + 4.4 * s) return { bg: CREAM, fg: '#b08a5e', a: .97 }
+
+    if (d <= saucer) {
+      if (Math.abs(d - rim) < 1.1 * s) return { bg: CUP_SHADOW, fg: '#3a2a1a', a: .95 }
+      if (d > rim) {
+        const k = Math.max(0, Math.min(1, (dx + dy) * .5 / saucer * 1.8 + .5))
+
+        return { bg: k > .5 ? SAUCER_A : SAUCER_B, fg: '#6a5238', a: .95 }
+      }
+      if (d > coffee) return { bg: CREAM, fg: '#b08a5e', a: .98 }
+
+      // inside the coffee: a single milk heart, turning slowly
+      const turn = t * .04, cos = Math.cos(turn), sin = Math.sin(turn)
+      const u = (dx / coffee) * cos + (dy / coffee) * sin
+      const v = -(dx / coffee) * sin + (dy / coffee) * cos
+      const au = Math.abs(u)
+      const lobes = (au - .3) ** 2 + (v + .2) ** 2 < .14
+      const point = v >= -.2 && au < .56 * (1 - (v + .2) / .82)
+
+      if (lobes || point) return { bg: CREMA, fg: '#7a5432', a: .99 }
+
+      const depth = Math.min(1, d / coffee)
+
+      return { bg: depth > .55 ? COFFEE_B : COFFEE_A, fg: '#2a1a0c', a: .99 }
     }
-    if (y === Math.round(cy + CUP.r + 1.4) && Math.abs(x - cx) < CUP.r + 2.5) return { fg: CREMA, a: .35 }
 
-    // ruled lines down the page, like a notebook
-    if (y % 5 === 0) return { bg: RULE, fg: PAPER, a: .5 }
+    // steam: three wisps rising off the cup, drawn as they fade
+    for (let wisp = 0; wisp < 3; wisp++) {
+      const base = cx + (wisp - 1) * 3.6 * s
+      const height = 13 * s
+      const k = (cy - 1 * s - y) / height
 
-    // a few coffee freckles
-    if (hash(x, y, 9) > .995) return { ch: "'", fg: CREMA, a: .6 }
+      if (k < 0 || k > 1) continue
+      const wx = base + Math.sin((cy - 1 * s - y) * .42 - t * 1.25 + wisp * 2.1) * (.8 + k * 2.6) * s
+
+      if (Math.abs(x - wx) < .6) return { bg: '#fffcfa', fg: '#c9b7a2', a: .9 * (1 - k) ** 1.1 }
+    }
+
+    // cocoa dust
+    if (hash(x, y, 91) > .982) return { ch: '.', fg: '#70462a', a: .35 }
+    if (hash(x, y, 93) > .994) return { ch: ':', fg: '#70462a', a: .3 }
+
+    // beans drifting past the cup
+    for (let i = 0; i < 6; i++) {
+      const span = rows + 16 * s
+      const bx = cols * (.04 + .92 * hash(i, 96)) + Math.sin(t * .2 + i) * 1.5
+      const by = ((hash(i, 97) * span + t * (.32 + hash(i, 98) * .3)) % span) - 8 * s
+      const size = .62 + hash(i, 99) * .5
+      const angle = hash(i, 100) * 6.28 + t * .14 * (i % 2 ? 1 : -1)
+      const rx = 4.3 * size * s, ry = 2.7 * size * s
+      const c = Math.cos(angle), sn = Math.sin(angle)
+      const u = ((x - bx) * c + (y - by) * sn) / rx
+      const v = (-(x - bx) * sn + (y - by) * c) / ry
+
+      if (u * u + v * v <= 1) {
+        const crease = Math.abs(v - .28 * Math.sin(u * 3)) < .17
+
+        return { bg: crease ? '#3a2012' : '#8e5830', fg: '#20100a', a: .97 }
+      }
+    }
+
+    // sugar cubes
+    for (let i = 0; i < 4; i++) {
+      const edge = Math.max(1, Math.round(2.2 * s))
+      const sx = Math.round((hash(i, 101) * cols - t * .22 + cols) % cols)
+      const sy = Math.round((hash(i, 102) * rows + t * .26) % rows)
+
+      if (x >= sx && x < sx + edge && y >= sy && y < sy + edge) {
+        const edgeCell = x === sx + edge - 1 || y === sy + edge - 1
+
+        return { bg: edgeCell ? '#e6d8c4' : '#fffefa', fg: '#b9a68c', a: .98 }
+      }
+    }
 
     return undefined
-  },
-  sprites: (cols, rows, t) => {
-    const cx = Math.round(cols * CUP.x)
-    const top = Math.round(rows * (CUP.y - CUP.r / rows * 1.6))
-
-    // three curls of steam: a column of characters that sways and fades as it rises
-    return [0, 1, 2].map((i) => {
-      const sway = (y) => Math.round(1.6 * Math.sin((y + t * 3 + i * 2.4) * .7))
-      const art = shape(5, 6, (x, y) => (x === 2 + sway(y) ? '1' : '.'))
-
-      return {
-        art,
-        pal: { 1: { fg: CREMA, a: .8 } },
-        key: 30 + i,
-        x: cx - 2 + (i - 1) * 2,
-        y: top - 6 - i,
-        a: .8 - i * .12,
-      }
-    })
   },
 }
