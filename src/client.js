@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v20'
+const BUILD = 'v21'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -27,6 +27,44 @@ const PANEL_ID = 'dsh-chat-themes'
 const CELL_CHOICES = [12, 14, 18, 22] // 12 is what the reference uses on a 1024px window; 22 the repo's largest
 const PICKER = /^\/theme\b\s*/i // the composer text that opens the palette
 const PICKER_THEMES = THEMES.filter((theme) => theme.wallpaper) // one thumbnail per wallpaper
+
+// What a theme answers to besides its own name, so a settings search can be short: "koi", "coffee",
+// "crt", "mocha", "boats". (canto's themes.json keeps these in the theme record itself; here they are a
+// small map so the theme records stay byte-identical to upstream's shape.)
+const ALIASES = {
+  moonlit: ['moon', 'night'],
+  clawd: ['spark', 'ember', 'claude'],
+  'cloud-drift': ['clouds', 'sky', 'day'],
+  'honu-lagoon': ['turtle', 'lagoon', 'honu'],
+  'koi-pond': ['koi', 'fish', 'pond'],
+  jellyfish: ['jelly', 'deep', 'ocean'],
+  'lantern-night': ['lantern', 'lanterns', 'river'],
+  fireflies: ['meadow', 'grass', 'firefly'],
+  'neon-rain': ['neon', 'rain', 'city'],
+  'sakura-dusk': ['sakura', 'petals', 'cherry'],
+  'snow-cabin': ['snow', 'cabin', 'winter'],
+  'star-voyage': ['star', 'rocket', 'space'],
+  'ha-long': ['halong', 'bay', 'junk'],
+  aurora: ['northern lights', 'nordic'],
+  'valve-radio': ['radio', 'valve'],
+  'paper-boats': ['boats', 'harbour', 'paper'],
+  'amber-crt': ['crt', 'amber', 'phosphor', 'retro'],
+  'tokyo-rain': ['tokyo', 'rainy', 'neon'],
+  cappuccino: ['coffee', 'cup', 'cafe'],
+  'e-ink-study': ['eink', 'paper', 'study', 'ink'],
+  'catppuccin-mocha': ['mocha', 'catppuccin', 'violet'],
+  'rose-pine-sakura': ['rose', 'pine', 'petals'],
+}
+
+/** Does this theme answer to the query? (empty query: everything does) */
+const themeMatches = (theme, query) => {
+  const words = String(query ?? '').toLowerCase().trim().split(/\s+/).filter(Boolean)
+
+  if (!words.length) return true
+  const haystack = [theme.id, theme.name, theme.tagline, ...(ALIASES[theme.id] ?? [])].join(' ').toLowerCase()
+
+  return words.every((word) => haystack.includes(word))
+}
 
 // The reference's own look settings (upstream engine.js: const LOOK = { motion: 'grid', speed: 4, cell: 14, veil: .4 }),
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
@@ -506,6 +544,9 @@ export function apply(ctx) {
   // ---- the page: a picker, in the main panel and under Settings -----------------------------------
   function ChatThemesPage({ t, useStore, ...api }) {
     const current = useStore((state) => state.settings)
+    const [query, setQuery] = React.useState('')
+    const shown = THEMES.filter((x) => x.wallpaper && themeMatches(x, query))
+    const shownColours = THEMES.filter((x) => !x.wallpaper && themeMatches(x, query))
     const row = { display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }
     const chip = (active) => ({
       padding: '4px 10px',
@@ -567,10 +608,21 @@ export function apply(ctx) {
     slider(t('veil'), current.veil, { min: 0, max: 1, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setVeil, format: (v) => `${Math.round(v * 100)}%` }),
     slider(t('scrim'), current.scrim, { min: 0, max: 0.85, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setScrim, format: (v) => `${Math.round(v * 100)}%` }),
     h('p', { style: { margin: '0 0 4px', color: 'var(--dsw-alias-label-tertiary)', fontSize: 11 } }, t('scrimHint')),
-    h('h3', { style: head }, `${t('wallpapers')} · ${THEMES.filter((x) => x.wallpaper).length}`),
-    h('div', { style: grid }, ...THEMES.filter((x) => x.wallpaper).map(tile)),
-    h('h3', { style: head }, `${t('colours')} · ${THEMES.filter((x) => !x.wallpaper).length}`),
-    h('div', { style: grid }, ...THEMES.filter((x) => !x.wallpaper).map(tile)))
+    // (the keyboard-friendly way in: this page is inside the shell's own settings, so its input and keys
+    // work. A name or an alias filters the two lists -- "koi", "coffee", "crt", "mocha".)
+    h('label', { style: row },
+      h('input', {
+        type: 'search',
+        value: query,
+        placeholder: 'koi, coffee, crt, mocha…',
+        onChange: (e) => setQuery(e.target.value),
+        style: { flex: '1 1 240px', minWidth: 0, padding: '5px 8px', borderRadius: 6, font: 'inherit',
+          color: 'inherit', background: 'var(--dsw-alias-bg-layer-2)', border: '1px solid var(--dsw-alias-border-l2)' },
+      })),
+    h('h3', { style: head }, `${t('wallpapers')} · ${shown.length}`),
+    h('div', { style: grid }, ...shown.map(tile)),
+    h('h3', { style: head }, `${t('colours')} · ${shownColours.length}`),
+    h('div', { style: grid }, ...shownColours.map(tile)))
   }
 
   // ---- the /theme palette: the picker, inside the composer, the way the reference does it ----------

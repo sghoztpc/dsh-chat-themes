@@ -138,7 +138,7 @@ function fakeContext() {
 
 function boot({ settings } = {}) {
   const source = readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8')
-    .replace('return { apply, inject }', 'return { apply, inject, PICKER, PICKER_THEMES, REVEAL_MS }')
+    .replace('return { apply, inject }', 'return { apply, inject, PICKER, PICKER_THEMES, REVEAL_MS, themeMatches }')
     .replace('return module.exports', 'module.exports.api = api\n    return module.exports')
   const doc = fakeDocument()
   const storage = new Map()
@@ -426,6 +426,22 @@ test('with the circle switched off a theme change is a direct switch', () => {
   actions.setTheme('aurora', { x: 10, y: 10 })
   assert.equal(transitions, 0, 'the circle ran although it was not asked for')
   assert.equal(calls.tokens.length, before + 1, 'the theme did not change')
+})
+
+test('the settings search finds themes by short aliases', () => {
+  // (this is the keyboard route: the settings page lives inside the shell's own panel, so its input works
+  // where the composer's keys belong to the shell)
+  const { api } = boot()
+  const koi = api.PICKER_THEMES.find((theme) => theme.id === 'koi-pond')
+  const coffee = api.PICKER_THEMES.find((theme) => theme.id === 'cappuccino')
+
+  assert.equal(api.themeMatches(koi, 'koi'), true)
+  assert.equal(api.themeMatches(koi, 'fish'), true)
+  assert.equal(api.themeMatches(koi, 'Koi Pond'), true)
+  assert.equal(api.themeMatches(koi, 'moonlit'), false)
+  assert.equal(api.themeMatches(koi, ''), true)
+  assert.equal(api.themeMatches(coffee, 'coffee'), true)
+  assert.equal(api.themeMatches(coffee, 'neurons'), false)
 })
 
 test('a theme switch is one view transition, clipped to a circle from the tile that was clicked', async () => {
