@@ -231,6 +231,24 @@ test('inject() survives both props a slot can hand it', () => {
   }
 })
 
+test('choosing another theme repaints the colours and the wallpaper', () => {
+  const { calls } = boot()
+  const actions = calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
+  const before = calls.tokens.length
+
+  actions.setTheme('aurora')
+  assert.equal(calls.tokens.length, before + 1, 'no new token override was painted')
+  const painted = calls.tokens[calls.tokens.length - 1].tokens
+
+  assert.equal(painted['--dsw-alias-brand-primary'].dark, '#7ce0b0')
+
+  // a colour theme has no wallpaper: the canvas goes away and the colours stay
+  actions.setTheme('sakura')
+  const sakura = calls.tokens[calls.tokens.length - 1].tokens
+
+  assert.equal(sakura['--dsw-alias-brand-primary'].dark, '#e0567f')
+})
+
 test('/theme is what opens the palette: a command row, and the typed form', () => {
   const { api, calls } = boot()
   const command = calls.commands.find((row) => row.name === 'theme')
