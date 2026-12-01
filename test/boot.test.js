@@ -129,6 +129,8 @@ function fakeContext() {
 
 function boot({ settings } = {}) {
   const source = readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8')
+    .replace('return { apply, inject }', 'return { apply, inject, PICKER, PICKER_THEMES }')
+    .replace('return module.exports', 'module.exports.api = api\n    return module.exports')
   const doc = fakeDocument()
   const storage = new Map()
   const fakeRequire = (name) => {
@@ -146,7 +148,7 @@ function boot({ settings } = {}) {
   }
   let api
   const sandbox = {
-    window: { __ModuleLoader__: { load: (entry) => { api = entry.factory(fakeRequire) } } },
+    window: { __ModuleLoader__: { load: (entry) => { api = entry.factory(fakeRequire).api } } },
     document: doc,
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
@@ -176,7 +178,7 @@ function boot({ settings } = {}) {
   return { api, ctx, calls, doc, storage }
 }
 
-test('apply() mounts without throwing and registers the three slots', () => {
+test('apply() mounts without throwing and registers the two slots', () => {
   const { api, calls } = boot()
 
   assert.equal(typeof api.apply, 'function')
@@ -184,13 +186,10 @@ test('apply() mounts without throwing and registers the three slots', () => {
   assert.equal(calls.locales[0], 'dsh.chat-themes')
   const names = calls.slots.map((s) => s.name).sort()
 
-  // (the sidebar row, the main panel it opens, and the page under Settings)
-  assert.equal(names.join(','), 'main,settings.section,sidebar.panellist')
-  const panel = calls.slots.find((s) => s.name === 'sidebar.panellist')
-
-  assert.equal(panel.def.id, 'dsh-chat-themes')
-  assert.equal(panel.def.order, 20) // after "Automation tasks" (10), before the shell's own "More"
-  assert.equal(calls.slots.find((s) => s.name === 'main').def.key, 'dsh-chat-themes')
+  // (the /theme palette in the composer, and the fine controls under Settings)
+  assert.equal(names.join(','), 'conversation.input.overlay,settings.section')
+  assert.equal(calls.slots.find((s) => s.name === 'conversation.input.overlay').def.id, 'dsh-chat-themes-palette')
+  assert.equal(calls.slots.find((s) => s.name === 'settings.section').def.id, 'dsh-chat-themes')
   for (const slot of calls.slots) {
     assert.equal(typeof slot.component, 'function', slot.name)
     assert.ok(slot.def.store, `${slot.name} has no store`)
@@ -215,16 +214,21 @@ test('the readability layer is off until it is raised, then a see-through div ab
   assert.equal(calls.tokens.length, 1)
 })
 
-test('/theme opens the picker panel from the composer', () => {
-  const { calls } = boot()
-  const command = calls.commands.find((c) => c.name === 'theme')
+test('/theme is what opens the palette: a command row, and the typed form', () => {
+  const { api, calls } = boot()
+  const command = calls.commands.find((row) => row.name === 'theme')
 
   assert.ok(command, 'no /theme command was registered')
   assert.equal(command.ui.kind, 'action')
   assert.equal(command.available(), true)
+  // (the stub dictionary echoes keys, so this only proves the label is bound, not its wording)
+  assert.equal(command.description(), 'paletteTitle')
 
-  command.ui.run({})
-  assert.deepEqual(calls.panels, ['dsh-chat-themes'])
+  // (one thumbnail per wallpaper; the colour themes are picked under Settings)
+  assert.equal(api.PICKER_THEMES.length, 15)
+  assert.equal(api.PICKER_THEMES.every((theme) => theme.wallpaper), true)
+  for (const text of ['/theme', '/theme ', '/THEME', '/theme honu']) assert.equal(api.PICKER.test(text), true, text)
+  for (const text of ['/themes', 'hello /theme', '/ theme', '']) assert.equal(api.PICKER.test(text), false, text)
 })
 
 test('turning the wallpaper off takes the layer away too', () => {

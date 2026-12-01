@@ -19,6 +19,8 @@ const STYLE_ID = 'desktop-theme'
 const SCRIM_ID = 'dsh-chat-themes-scrim'
 const PANEL_ID = 'dsh-chat-themes'
 const CELL_CHOICES = [14, 18, 22] // the three sizes the reference offers
+const PICKER = /^\/theme\b\s*/i // the composer text that opens the palette
+const PICKER_THEMES = THEMES.filter((theme) => theme.wallpaper) // one thumbnail per wallpaper
 
 // The reference's own look settings (upstream engine.js: const LOOK = { motion: 'grid', speed: 4, cell: 14, veil: .4 }),
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
@@ -43,6 +45,9 @@ const en = {
   veil: 'Panel behind the prompt box',
   scrim: 'Readability layer',
   scrimHint: 'A see-through layer between the chat and the wallpaper. Raise it if text is hard to read.',
+  paletteTitle: 'ASCII wallpapers',
+  paletteHint: '↵ apply · esc close',
+  pickHint: 'Type /theme in the prompt box to pick one. Settings only holds the fine controls.',
 }
 
 const load = () => {
@@ -325,9 +330,166 @@ export function apply(ctx) {
     h('div', { style: grid }, ...THEMES.filter((x) => !x.wallpaper).map(tile)))
   }
 
-  /** The sidebar row's glyph: the shell draws the row, the label and the active state. */
-  function ChatThemesIcon({ size }) {
-    return h('span', { 'aria-hidden': true, style: { fontSize: size ?? 17, lineHeight: 1, display: 'inline-flex' } }, '▦')
+  // ---- the /theme palette: the picker, inside the composer, the way the reference does it ----------
+  // Two ways in, one panel: the shell's own "/" popup can run the theme command (it closes, then the
+  // palette opens), or the prompt box itself carries "/theme". Inside it ← / → choose, Enter applies,
+  // Esc closes. The field is the shell's, so the palette only reads its text and, while it is open,
+  // takes those four keys; it writes back only to clear a "/theme" it put there itself.
+  const fieldOf = () => doc?.querySelector('textarea, [contenteditable=true]')
+  const textOf = (el) => (el?.value ?? el?.textContent ?? '').trim()
+
+  const clearField = (el) => {
+    if (!el) return
+    if ('value' in el) el.value = ''
+    else el.textContent = ''
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  // One palette for the whole app: the command opens it, the component below listens.
+  let paletteOpen = false
+  const paletteListeners = new Set()
+  const showPalette = (open) => {
+    paletteOpen = open
+    for (const fn of paletteListeners) fn(open)
+  }
+
+  function ThemePalette({ t }) {
+    const say = (key, fallback) => (typeof t === 'function' ? t(key) : fallback)
+    const [fromText, setFromText] = React.useState(false)
+    const [fromCommand, setFromCommand] = React.useState(paletteOpen)
+    const [at, setAt] = React.useState(() => Math.max(0, PICKER_THEMES.findIndex((theme) => theme.id === settings.theme)))
+    const open = fromText || fromCommand
+
+    React.useEffect(() => {
+      paletteListeners.add(setFromCommand)
+
+      return () => paletteListeners.delete(setFromCommand)
+    }, [])
+
+    // Track the prompt box's text: "/theme" in it is the second way in.
+    React.useEffect(() => {
+      const el = fieldOf()
+
+      if (!el) return undefined
+      const sync = () => setFromText(PICKER.test(textOf(el)))
+
+      el.addEventListener('input', sync, true)
+      sync()
+
+      return () => el.removeEventListener('input', sync, true)
+    }, [])
+
+    // While it is open, the arrow keys choose, Enter applies and Esc closes.
+    React.useEffect(() => {
+      if (!open) return undefined
+      const el = fieldOf()
+      const target = el ?? globalThis
+      const close = () => {
+        const field = fieldOf()
+
+        showPalette(false)
+        setFromText(false)
+        if (field && PICKER.test(textOf(field))) clearField(field)
+      }
+      const take = (event) => {
+        const step = (by) => {
+          event.preventDefault()
+          event.stopPropagation()
+          setAt((current) => (current + by + PICKER_THEMES.length) % PICKER_THEMES.length)
+        }
+
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') return step(1)
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') return step(-1)
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault()
+          event.stopPropagation()
+          update({ theme: PICKER_THEMES[at]?.id ?? settings.theme })
+          close()
+
+          return undefined
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          close()
+        }
+
+        return undefined
+      }
+
+      target.addEventListener('keydown', take, true)
+
+      return () => target.removeEventListener('keydown', take, true)
+    }, [open, at])
+
+    if (!open) return null
+    const pulse = (theme) => (theme.id === settings.theme ? 'var(--dsw-alias-brand-primary)' : 'transparent')
+
+    return h('div', {
+      'data-chat-themes-palette': true,
+      role: 'listbox',
+      'aria-label': say('nav', 'Chat themes'),
+      style: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 'calc(100% + 8px)',
+        zIndex: 30,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: '10px 12px',
+        borderRadius: 12,
+        background: 'var(--dsw-alias-bg-overlay)',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        boxShadow: '0 12px 40px rgba(0, 0, 0, .38)',
+        color: 'var(--dsw-alias-label-primary)',
+        pointerEvents: 'auto',
+      },
+    },
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } },
+      h('span', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, '/theme'),
+      h('span', null, say('paletteTitle', 'ASCII wallpapers')),
+      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', '↵ apply · esc close'))),
+    h('div', { style: { display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 } },
+      ...PICKER_THEMES.map((theme, index) => h('button', {
+        key: theme.id,
+        type: 'button',
+        role: 'option',
+        'aria-selected': index === at,
+        tabIndex: -1,
+        title: theme.tagline ?? '',
+        onMouseEnter: () => setAt(index),
+        onClick: () => {
+          update({ theme: theme.id })
+          showPalette(false)
+          setFromText(false)
+          const field = fieldOf()
+
+          if (field && PICKER.test(textOf(field))) clearField(field)
+        },
+        style: {
+          flex: 'none',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 3,
+          padding: 3,
+          cursor: 'pointer',
+          color: 'inherit',
+          font: 'inherit',
+          background: 'transparent',
+          border: `1px solid ${index === at ? pulse(theme) : 'var(--dsw-alias-border-l2)'}`,
+          borderRadius: 8,
+        },
+      },
+      h('canvas', {
+        width: 160,
+        height: 90,
+        style: { display: 'block', width: 68, height: 'auto', aspectRatio: '16 / 9', borderRadius: 4, background: theme.vars?.['wall-sky'] ?? theme.bg },
+        ref: (el) => { if (el) stillFrame(el, theme) },
+      }),
+      h('span', { style: { fontSize: 10, lineHeight: 1.2, maxWidth: 68, textAlign: 'center' } }, theme.name)))),
+    )
   }
 
   // One store per registration: the slot runtime creates its own instance from each handle.
@@ -363,33 +525,32 @@ export function apply(ctx) {
     }
   }, 'dsh-chat-themes: theme and wallpaper')
 
-  // The sidebar row: order 10 is "Automation tasks" (client-ui-schedule) and the shell's own "More"
-  // row is rendered after the list, so 20 lands between them.
-  ctx.slots.inject('sidebar.panellist', () =>
-    ctx.slots.register(slotEntry('sidebar.panellist', { id: PANEL_ID, order: 20 }), ChatThemesIcon))
-
-  ctx.slots.inject('main', () =>
-    ctx.slots.register(slotEntry('main', { key: PANEL_ID }), ChatThemesPage))
+  // The picker lives in the prompt box now (type /theme). Settings keeps the fine controls.
+  ctx.slots.inject('conversation.input.overlay', () =>
+    ctx.slots.register(slotEntry('conversation.input.overlay', { id: 'dsh-chat-themes-palette', order: 30 }), ThemePalette))
 
   ctx.slots.inject('settings.section', () =>
     ctx.slots.register(slotEntry('settings.section', { id: PANEL_ID, order: 7 }), ChatThemesPage))
 
-  // Typing /theme in the composer and pressing Enter opens the picker panel, the way the reference
-  // does it from the composer. The shell's own slash-command popup is used, so there is nothing to
-  // paint here; if this build has no commandUi service the plugin keeps working without it.
+  // The shell's own "/" popup lists /theme; running it opens the palette above the prompt box. This
+  // is the reliable way in (Enter in the popup is the shell's to consume); typing /theme directly in
+  // the box is the second way, handled by the component above. A build with no commandUi service
+  // simply has no /theme row, and the typed form still works.
   ctx.effect(() => {
     const commandUi = (() => { try { return ctx.get('commandUi') } catch { return undefined } })()
-    const layout = (() => { try { return ctx.get('layout') } catch { return undefined } })()
 
-    if (typeof commandUi?.register !== 'function' || typeof layout?.selectPanel !== 'function') return () => {}
+    if (typeof commandUi?.register !== 'function') return () => {}
     const dispose = commandUi.register({
       name: 'theme',
-      label: () => 'Chat themes',
-      description: () => 'Pick a live wallpaper or a colour theme',
+      label: () => ctx.locale.bind(NS)('nav'),
+      description: () => ctx.locale.bind(NS)('paletteTitle'),
       available: () => true,
-      ui: { kind: 'action', run: () => layout.selectPanel(PANEL_ID) },
+      ui: { kind: 'action', run: () => showPalette(true) },
     })
 
-    return () => { if (typeof dispose === 'function') dispose() }
+    return () => {
+      showPalette(false)
+      if (typeof dispose === 'function') dispose()
+    }
   }, 'dsh-chat-themes: /theme command')
 }
