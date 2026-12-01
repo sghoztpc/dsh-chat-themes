@@ -43,19 +43,21 @@ Everything else is new, because the repo is a browser extension and this is a ha
 ## Where it lives
 
 **The picker is the `/theme` palette in the prompt box**, the way the reference does it: one row of
-**live** thumbnail previews above the composer, `←`/`→` choose, `Enter` applies, `Esc` closes, with
-the `/theme · ASCII wallpapers · ↵ apply · esc close` header line. Two ways in: the shell's own slash
-popup lists `/theme` (an action contribution, `ctx.get('commandUi').register`), and typing `/theme`
-in the box opens the same palette directly. A build with no `commandUi` service keeps the typed form.
-Next to the send button there is also a **chip with the theme that is on** (`Moonlit ▾`), which
-opens the palette on a click.
+**live** thumbnail previews above the composer, `←`/`→` switch as they walk the row, `Enter` keeps
+the one you are on and closes, `Esc` closes, with the `/theme · ASCII wallpapers · ↵ apply · esc
+close` header line. Two ways in: the shell's own slash popup lists `/theme` (an action contribution,
+`ctx.get('commandUi').register`), and typing `/theme` in the box opens the same palette directly. A
+build with no `commandUi` service keeps the typed form. Next to the send button there is also a
+**chip with the theme that is on** (`Moonlit ▾`), which opens the palette on a click.
 
 **Switching is a circle**, the reference's own move: the wallpaper you are on is copied, the new one
-is painted under it, and a growing circular hole in the copy takes it away in 460 ms, starting on the
-tile that was clicked (or the tile the keyboard cursor is on). A change with no second frame — a
-colour theme, Default, the wallpaper switched off, reduced motion — swaps straight away. The head of
-`src/client.js` has the three pieces (`revealTo`, `circleMask`, `originOf`); the copy is a sibling of
-the wallpaper canvas with the same `z-index: -1`, so it never covers the app's chrome.
+is painted under it, and a growing circular hole in the copy takes it away in **800 ms**, starting on
+the tile that was clicked or the tile an arrow key lands on. It is deliberately slower than the
+reference's quarter second, which reads as a cut at this window size: `REVEAL_MS` at the top of
+`src/client.js` is the knob. A change with no second frame — a colour theme, Default, the wallpaper
+switched off, reduced motion — swaps straight away. The copy is a sibling of the wallpaper canvas
+with the same `z-index: -1`, so it never covers the app's chrome, and the scrim is put back on top of
+it.
 
 Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
 (id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat

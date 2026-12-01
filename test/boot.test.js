@@ -130,7 +130,7 @@ function fakeContext() {
 
 function boot({ settings } = {}) {
   const source = readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8')
-    .replace('return { apply, inject }', 'return { apply, inject, PICKER, PICKER_THEMES }')
+    .replace('return { apply, inject }', 'return { apply, inject, PICKER, PICKER_THEMES, REVEAL_MS }')
     .replace('return module.exports', 'module.exports.api = api\n    return module.exports')
   const doc = fakeDocument()
   const storage = new Map()
@@ -360,7 +360,10 @@ function bootForReveal(options) {
 const revealOf = (doc) => doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-reveal')
 
 test('a wallpaper switch grows the new scene out of the tile that was clicked', () => {
-  const { actions, doc, wall, frames } = bootForReveal()
+  const { api, actions, doc, wall, frames } = bootForReveal()
+
+  // (a product decision, not a technical one: the reference's quarter second reads as a cut here)
+  assert.ok(api.REVEAL_MS >= 600, `the circle lasts ${api.REVEAL_MS} ms, too fast to read as an effect`)
 
   actions.setTheme('aurora', { x: 120, y: 640 })
   const copy = revealOf(doc)
@@ -374,11 +377,13 @@ test('a wallpaper switch grows the new scene out of the tile that was clicked', 
   // (it is the frame that was on screen, copied, not a second render)
   assert.equal(copy.width, wall.width)
 
-  // half way through the circle has already most of the ray: it eases out rather than crawling
-  frames.at(-1)(230)
+  // half way through the hole is most of the ray but not all of it: it eases out, it does not snap
+  frames.at(-1)(api.REVEAL_MS / 2)
   const opened = Number(/transparent ([\d.]+)px/.exec(copy.style.maskImage)[1])
+  const ray = Math.hypot(Math.max(120, 1280 - 120), Math.max(640, 800 - 640)) + 1
 
   assert.ok(opened > 0, 'the hole never opened')
+  assert.ok(opened < ray, 'the circle finished in its first half, so the easing is too front-loaded')
 
   // and the last frame takes the copy away again
   frames.at(-1)(5000)
