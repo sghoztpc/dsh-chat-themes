@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v23'
+const BUILD = 'v24'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -70,7 +70,7 @@ const themeMatches = (theme, query) => {
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
 // half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 - the
 // reference shows the wallpaper at full strength - and is there for when text is hard to read.
-const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0, reveal: true }
+const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0, reveal: false }
 
 const en = {
   nav: 'Chat themes',
@@ -88,6 +88,8 @@ const en = {
   speed: 'Speed',
   veil: 'Panel behind the prompt box',
   scrim: 'Readability layer',
+  reveal: 'Circle reveal on a switch',
+  revealHint: 'Off: the theme changes at once. On: a view transition wipes the whole window from the tile you picked.',
   scrimHint: 'A see-through layer between the chat and the wallpaper. Raise it if text is hard to read.',
   paletteTitle: 'ASCII wallpapers',
   paletteHint: '↵ apply · esc close',
@@ -129,7 +131,9 @@ function normalize(raw) {
     scrim: number(s.scrim, LOOK.scrim, 0, .85),
     // (the circle over the whole window: on. Keep the guards around it -- a view transition that stalls
     // must never be able to swallow a switch.)
-    reveal: s.reveal !== false,
+    // (off unless asked for: in this shell a stalled view transition leaves the window showing a stale
+    // snapshot, and a theme that never appears is worse than no animation)
+    reveal: s.reveal === true,
   }
 }
 
@@ -539,6 +543,7 @@ export function apply(ctx) {
     setSpeed: (speed) => update({ speed }),
     setVeil: (veil) => update({ veil }),
     setScrim: (scrim) => update({ scrim }),
+    setReveal: (reveal) => update({ reveal }),
   })
 
   // ---- the page: a picker, in the main panel and under Settings -----------------------------------
@@ -620,6 +625,10 @@ export function apply(ctx) {
         style: { flex: '1 1 240px', minWidth: 0, padding: '5px 8px', borderRadius: 6, font: 'inherit',
           color: 'inherit', background: 'var(--dsw-alias-bg-layer-2)', border: '1px solid var(--dsw-alias-border-l2)' },
       })),
+    h('label', { style: row },
+      h('input', { type: 'checkbox', checked: current.reveal === true, onChange: (e) => api.setReveal(e.target.checked) }),
+      t('reveal'),
+      h('span', { style: { color: 'var(--dsw-alias-label-tertiary)', fontSize: 12 } }, t('revealHint'))),
     h('h3', { style: head }, `${t('wallpapers')} · ${shown.length}`),
     h('div', { style: grid }, ...shown.map(tile)),
     h('h3', { style: head }, `${t('colours')} · ${shownColours.length}`),
@@ -763,11 +772,11 @@ export function apply(ctx) {
     React.useEffect(() => {
       if (!open) return undefined
       const onKey = (event) => {
-        if (event.key === 'ArrowRight') {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
           event.preventDefault()
           event.stopPropagation()
           choose(atRef.current + 1)
-        } else if (event.key === 'ArrowLeft') {
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
           event.preventDefault()
           event.stopPropagation()
           choose(atRef.current - 1)
