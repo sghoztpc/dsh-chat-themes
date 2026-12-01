@@ -156,6 +156,7 @@ function boot({ settings } = {}) {
     return {}
   }
   let api
+  const timers = []
   const sandbox = {
     window: { __ModuleLoader__: { load: (entry) => { api = entry.factory(fakeRequire).api } } },
     document: doc,
@@ -167,6 +168,8 @@ function boot({ settings } = {}) {
     performance: { now: () => 0 },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame() {},
+    setTimeout: (fn) => { timers.push(fn); return timers.length },
+    clearTimeout() {},
     addEventListener() {},
     removeEventListener() {},
     innerWidth: 1280,
@@ -184,7 +187,7 @@ function boot({ settings } = {}) {
 
   api.apply(ctx)
 
-  return { api, ctx, calls, doc, storage, sandbox }
+  return { api, ctx, calls, doc, storage, sandbox, timers }
 }
 
 test('apply() mounts without throwing and registers the three slots', () => {
@@ -457,22 +460,20 @@ test('reduced motion switches without the circle', () => {
   assert.equal(seen.transitions, 0, 'a person who asked for less motion got a full-screen circle')
 })
 
-test('a click during the circle is passed on instead of being swallowed', () => {
-  // (a view transition sends clicks to the document root, so the button under the cursor would ignore
-  // them for the length of the wipe)
-  const { actions, doc, seen } = bootForTransition()
-  let clicked = 0
-  const clickedTarget = { focus() {}, click() { clicked += 1 } }
+test('a view transition that never gets going still changes the theme, once', () => {
+  // (the one bug that must never happen: a switch that does nothing because the transition stalled)
+  const { actions, calls, doc, timers } = bootForTransition()
+  const before = calls.tokens.length
 
+  doc.startViewTransition = () => ({ ready: new Promise(() => {}), finished: new Promise(() => {}), skipTransition() {} })
   actions.setTheme('aurora', { x: 10, y: 10 })
-  const handler = doc.listeners.click
+  assert.equal(calls.tokens.length, before, 'the theme was applied before the safety timer')
 
-  assert.equal(typeof handler, 'function', 'no click guard was installed')
-  doc.elementFromPoint = () => clickedTarget
-  handler({ target: doc.documentElement, clientX: 5, clientY: 5 })
-  assert.equal(seen.skipped, 1, 'the circle was not ended')
-  assert.equal(clicked, 1, 'the click was not handed to the element under the cursor')
-  // (a click that is not on the root is left alone)
-  handler({ target: clickedTarget, clientX: 5, clientY: 5 })
-  assert.equal(clicked, 1)
+  const fire = timers.at(-1)
+
+  assert.equal(typeof fire, 'function', 'no safety timer was armed')
+  fire()
+  assert.equal(calls.tokens.length, before + 1, 'the stalled switch left the theme unchanged')
+  fire() // a second fire must not apply it again
+  assert.equal(calls.tokens.length, before + 1, 'the theme was applied twice')
 })

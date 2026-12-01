@@ -351,24 +351,8 @@ export function apply(ctx) {
   // is the reference's own.
   const canReveal = () => typeof doc?.startViewTransition === 'function'
     && !(typeof calm === 'function' && calm())
-
-  // A view transition sends every click to the document root for its duration, so a click during the
-  // circle would be swallowed. End the transition and hand the click to whatever is under the cursor,
-  // which is what canto does in public/wallpapers.js.
-  let activeTransition
-
-  const onClick = (event) => {
-    if (!activeTransition || event.target !== doc?.documentElement) return
-    const transition = activeTransition
-
-    activeTransition = undefined
-    transition.skipTransition?.()
-    const target = doc.elementFromPoint?.(event.clientX, event.clientY)
-
-    if (!target || target === doc.documentElement) return
-    target.focus?.()
-    target.click?.()
-  }
+    // (a background tab has no compositor to animate on, and the snapshot would be of a stale frame)
+    && doc.visibilityState !== 'hidden'
 
   const revealTo = (origin, apply) => {
     if (!canReveal()) {
@@ -382,24 +366,29 @@ export function apply(ctx) {
     const y = Number.isFinite(origin?.y) ? origin.y : Math.round(height * .62)
     const full = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 1
     let transition
+    let applied = false
+    let guard
+    const run = () => {
+      globalThis.clearTimeout?.(guard)
+      if (applied) return
+      applied = true
+      apply()
+    }
 
     try {
-      transition = doc.startViewTransition(apply)
+      transition = doc.startViewTransition(run)
     } catch {
-      apply()
+      run()
 
       return
     }
-    if (typeof transition?.ready?.then !== 'function') return
-    activeTransition = transition
-    const done = () => {
-      if (activeTransition === transition) activeTransition = undefined
-    }
+    // (the theme must land even if the transition never gets going: an aborted capture, a browser that
+    // accepted the call and then dropped it, or an engine where the callback never runs)
+    guard = globalThis.setTimeout?.(() => run(), 120)
+    if (typeof transition?.ready?.then !== 'function') {
+      run()
 
-    try {
-      transition.finished.then(done, done)
-    } catch {
-      done()
+      return
     }
     transition.ready.then(() => {
       // (24 frames, the count canto uses: enough for a smooth edge and cheap to apply)
@@ -801,11 +790,9 @@ export function apply(ctx) {
     const onMotion = () => paint()
 
     media?.addEventListener?.('change', onMotion)
-    doc?.addEventListener?.('click', onClick, true) // (so a click during the circle is not swallowed)
 
     return () => {
       media?.removeEventListener?.('change', onMotion)
-      doc?.removeEventListener?.('click', onClick, true)
       teardown()
     }
   }, 'dsh-chat-themes: theme and wallpaper')
