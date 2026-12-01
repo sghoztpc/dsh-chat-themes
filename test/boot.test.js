@@ -415,10 +415,13 @@ test('the old wallpaper keeps moving under the circle instead of freezing', () =
 
   assert.ok(seen.text > 0, 'the old scene was never drawn into the frame that is on top')
 
-  const painted = seen.text
+  // (the first frame only starts the old scene's clock: the canvas already holds that frame)
+  const before = seen.text
 
   frames.at(-1)(api.REVEAL_MS / 3)
-  assert.ok(seen.text > painted, 'the frame on top is a still: the scene stopped moving during the wipe')
+  assert.equal(seen.text, before, 'the first frame repainted a scene that was already on screen')
+  frames.at(-1)((api.REVEAL_MS / 3) + 100)
+  assert.ok(seen.text > before, 'the frame on top is a still: the scene stopped moving during the wipe')
 })
 
 test('a switch that cuts the circle short puts the copy away instead of leaving it up', () => {

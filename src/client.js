@@ -1,4 +1,4 @@
-// dsh-chat-themes, browser side. Bundled into lib/client.js by tools/build.mjs.
+﻿// dsh-chat-themes, browser side. Bundled into lib/client.js by tools/build.mjs.
 //
 // A port of Aohkne/ai-chat-themes (MIT) to DeepSeek Harness. The engine, the scene kit and the
 // seventeen themes are the repo's own files, kept as they are under src/upstream/; this file is
@@ -28,8 +28,8 @@ const PICKER_THEMES = THEMES.filter((theme) => theme.wallpaper) // one thumbnail
 
 // The reference's own look settings (upstream engine.js: const LOOK = { motion: 'grid', speed: 4, cell: 14, veil: .4 }),
 // plus the scrim: a translucent layer between the wallpaper and the app. Upstream does this with
-// half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 — the
-// reference shows the wallpaper at full strength — and is there for when text is hard to read.
+// half-transparent site surfaces; a scrim does the same job for any scene. It starts at 0 â€” the
+// reference shows the wallpaper at full strength â€” and is there for when text is hard to read.
 const LOOK = { theme: 'moonlit', enabled: true, wallpaper: true, cell: 14, motion: 'grid', speed: 4, veil: .4, scrim: 0 }
 
 const en = {
@@ -50,7 +50,7 @@ const en = {
   scrim: 'Readability layer',
   scrimHint: 'A see-through layer between the chat and the wallpaper. Raise it if text is hard to read.',
   paletteTitle: 'ASCII wallpapers',
-  paletteHint: '↵ apply · esc close',
+  paletteHint: 'â†µ apply Â· esc close',
   pickHint: 'Type /theme in the prompt box to pick one. Settings only holds the fine controls.',
 }
 
@@ -201,14 +201,16 @@ export function apply(ctx) {
       return `${String(el.tagName ?? '?').toLowerCase()}${name}`
     }).join(' > ')
 
-    return `canvas ${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : 'MISSING'} · tagged ${doc?.querySelectorAll?.('[data-wt-clear]')?.length ?? 0} · over ${top || '?'}`
+    return `canvas ${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : 'MISSING'} Â· tagged ${doc?.querySelectorAll?.('[data-wt-clear]')?.length ?? 0} Â· over ${top || '?'}`
   }
 
   /** Upstream's `paint()`: the wallpaper first, then the surfaces, then the colours and the CSS. */
   const paint = () => {
     try {
       paintNow()
-      lastPaint = `${themeOf()?.id ?? 'off'} · ${describeSurface()}`
+      // (describeSurface reads what is on top of the canvas, which forces layout; a switch does not
+      // need that string and the frame after it does)
+      lastPaint = revealing ? `${themeOf()?.id ?? 'off'} Â· revealing` : `${themeOf()?.id ?? 'off'} Â· ${describeSurface()}`
     } catch (error) {
       lastPaint = `ERROR ${error?.message ?? String(error)}`
       throw error
@@ -245,7 +247,7 @@ export function apply(ctx) {
     // (the theme's colours always apply; `walling` only decides whether the big surfaces see through)
     paintTokens(t, walling)
 
-    if (walling) surfaces()
+    if (walling && !revealing) surfaces() // (the layout passes wait for the frame after a switch)
     if (surfacesTimer && !walling) {
       globalThis.clearInterval?.(surfacesTimer)
       surfacesTimer = undefined
@@ -346,10 +348,13 @@ export function apply(ctx) {
   // ---- the switch: the new wallpaper grows out of the tile that was clicked ------------------------
   // The engine throws the old canvas away and starts a new one, so a change is a hard cut. The
   // reference instead opens a circle on the tile you picked and lets the new scene spread from there.
-  // Same trick here: copy the frame that is on screen, paint the new theme under it, then mask the copy
-  // with a growing hole in it — the copy is the old theme, the hole shows the new one.
+  // Same trick here: the canvas that is already on screen is kept as the frame on top, the new theme
+  // is painted under it, and a growing hole in the top frame shows the new one. Nothing is redrawn
+  // before the switch, because a full repaint of the old scene (25 000 cells at 1440p) is a stall you
+  // can see: that was the "the old theme goes still, then the effect starts" report.
   let revealEl
   let revealRaf
+  let revealing = false // (set while the switch is painted, so the layout passes can wait a frame)
 
   const endReveal = () => {
     globalThis.cancelAnimationFrame?.(revealRaf)
@@ -373,7 +378,7 @@ export function apply(ctx) {
     const from = wall // the wall object the engine is about to throw away: scene, clock and look
     // The sky behind the characters is CSS on <html> (pageCss), not pixels in the canvas: without it
     // on the frame that stays on top, the background colour of the new theme shows up at once and the
-    // circle only wipes the characters — which is what "the new theme appears first" looked like.
+    // circle only wipes the characters â€” which is what "the new theme appears first" looked like.
     const sky = themeOf()?.vars?.['wall-sky']
 
     // nothing to reveal from (no wallpaper yet), or the person asked for less motion: just swap
@@ -388,29 +393,25 @@ export function apply(ctx) {
     const x = Number.isFinite(origin?.x) ? origin.x : Math.round(width / 2)
     const y = Number.isFinite(origin?.y) ? origin.y : Math.round(height * .62)
     const cell = CELL // the old scene keeps its own scale (honu-lagoon wants 18, the new one may not)
-    const dpr = globalThis.devicePixelRatio || 1
-    const snap = doc.createElement('canvas')
+    // The canvas that is on screen right now, with the frame it last drew still in it. The engine
+    // takes it out of the page on the switch, so it is put back: same pixels, no repaint.
+    const top = from.canvas
+    const topCtx = top?.getContext?.('2d')
 
-    snap.width = canvas.width
-    snap.height = canvas.height
-    const snapCtx = snap.getContext?.('2d')
-
-    if (!snapCtx) {
+    if (!topCtx) {
       endReveal()
       apply()
 
       return
     }
-    snapCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    snapCtx.textAlign = 'center'
-    snapCtx.textBaseline = 'middle'
-    // The old wallpaper is a second render loop, not a photograph of one: a frozen frame is exactly
-    // what "the theme stopped and then something happened" looks like, and the reference never freezes.
+    endReveal()
+    // The old wallpaper is a second render loop from here on, not a photograph of one: a frozen frame
+    // is exactly what "the theme stopped and then something happened" looks like.
     const view = {
-      ctx: snapCtx,
+      ctx: topCtx,
       scene: from.scene,
       time: from.time ?? 0,
-      last: 0,
+      last: undefined, // (undefined, not 0: the first rAF timestamp can legitimately be 0)
       measured: 0,
       col: undefined,
       grid: from.grid,
@@ -419,11 +420,19 @@ export function apply(ctx) {
       speed: from.speed ?? 1,
     }
     const paintOld = (now) => {
+      // The canvas still holds the frame that was on screen, so the first tick only starts the clock:
+      // repainting it there would be a full scene paint for zero visible change, in the middle of the
+      // switch â€” the same stall as before, one frame later.
+      if (view.last === undefined) {
+        view.last = now ?? 0
+
+        return
+      }
       const was = CELL
 
       CELL = cell
-      snapCtx.font = `bold ${Math.round(cell * 13 / 22)}px ui-monospace, Menlo, Consolas, 'Cascadia Code', monospace`
-      const dt = view.last ? Math.min(Math.max(0, (now ?? 0) - view.last), 250) / 1000 : 0
+      topCtx.font = `bold ${Math.round(cell * 13 / 22)}px ui-monospace, Menlo, Consolas, 'Cascadia Code', monospace`
+      const dt = Math.min(Math.max(0, (now ?? 0) - view.last), 250) / 1000
 
       view.last = now ?? 0
       view.time += dt * (view.speed ?? 1)
@@ -434,27 +443,32 @@ export function apply(ctx) {
       }
     }
 
-    endReveal()
-    snap.id = REVEAL_ID
-    snap.setAttribute('aria-hidden', 'true')
-    snap.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:-1'
-    if (sky) snap.style.background = sky // (the old theme's own sky, so the whole frame travels, not just the glyphs)
-    // (the hole starts at nothing: the mask has to be on before the old frame is on screen, or the
-    // first frame is the whole of it and reads as a flash)
-    snap.style.maskImage = circleMask(x, y, 0)
-    snap.style.webkitMaskImage = snap.style.maskImage
+    // (its id moves aside: the engine's new canvas takes WALL_ID, and two of them would confuse
+    // getElementById for the rest of the session)
+    top.id = REVEAL_ID
+    top.setAttribute('aria-hidden', 'true')
+    if (sky) top.style.background = sky // (the old theme's own sky, so the whole frame travels, not just the glyphs)
+    // (the hole starts at nothing: the mask has to be on before the frame is on screen, or the first
+    // frame is the whole of it and reads as a flash)
+    top.style.maskImage = circleMask(x, y, 0)
+    top.style.webkitMaskImage = top.style.maskImage
 
     const started = globalThis.performance?.now?.() ?? 0
 
-    paintOld(started) // one frame before it is on screen, so it never shows an empty canvas
-    apply()
-    doc.documentElement?.append(snap)
+    // the only paint in the switch, and the only one that cannot be avoided: the new scene
+    revealing = true
+    try {
+      apply()
+    } finally {
+      revealing = false
+    }
+    doc.documentElement?.append(top)
     // (the scrim is a sibling with the same z-index, appended last on every paint: put it back on top
     // of the old frame, or a raised readability layer would be missing for the length of the circle)
     const scrim = doc.getElementById?.(SCRIM_ID)
 
     if (scrim) doc.documentElement.append(scrim)
-    revealEl = snap
+    revealEl = top
 
     const ray = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 1
     let paintedAt = started
@@ -463,8 +477,8 @@ export function apply(ctx) {
       const progress = Math.min(1, Math.max(0, (at - started) / REVEAL_MS))
       const radius = ray * (1 - (1 - progress) ** 2) // (quadratic, not cubic: cubic is over before it reads)
 
-      snap.style.maskImage = circleMask(x, y, radius)
-      snap.style.webkitMaskImage = snap.style.maskImage
+      top.style.maskImage = circleMask(x, y, radius)
+      top.style.webkitMaskImage = top.style.maskImage
       // (the frame on top is sized for the old window: a resize during the wipe ends it rather than
       // stretching one scene over the other)
       const resized = (globalThis.innerWidth ?? 0) !== width || (globalThis.innerHeight ?? 0) !== height
@@ -505,9 +519,11 @@ export function apply(ctx) {
     const next = normalize({ ...settings, ...patch })
     const target = THEMES.find((theme) => theme.id === next.theme)
     // (only a wallpaper-to-wallpaper change has two frames to wipe between; going to a colour theme,
-    // to Default, or turning the wallpaper off has no second frame and swaps straight away)
+    // to Default, or turning the wallpaper off has no second frame and swaps straight away. Two
+    // themes that shared one scene would leave the engine's canvas untouched, so that is not a wipe
+    // either)
     const swapping = next.theme !== settings.theme && settings.enabled && settings.wallpaper
-      && Boolean(target?.wallpaper)
+      && Boolean(target?.wallpaper) && target?.wallpaper !== themeOf()?.wallpaper
 
     if (swapping) revealTo(origin, () => commit(next))
     else {
@@ -588,19 +604,19 @@ export function apply(ctx) {
       h('button', { key: size, type: 'button', onClick: () => api.setCell(size), style: chip(current.cell === size), 'aria-pressed': current.cell === size }, `${size}px`))),
     h('div', { style: row }, t('motion'), ...[['smooth', 'smooth'], ['grid', 'grid']].map(([value, label]) =>
       h('button', { key: value, type: 'button', onClick: () => api.setMotion(value), style: chip(current.motion === value), 'aria-pressed': current.motion === value }, t(label)))),
-    slider(t('speed'), current.speed, { min: 0.5, max: 12, step: 0.5, disabled: !current.enabled || !current.wallpaper, onChange: api.setSpeed, format: (v) => `${v}×` }),
+    slider(t('speed'), current.speed, { min: 0.5, max: 12, step: 0.5, disabled: !current.enabled || !current.wallpaper, onChange: api.setSpeed, format: (v) => `${v}Ã—` }),
     slider(t('veil'), current.veil, { min: 0, max: 1, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setVeil, format: (v) => `${Math.round(v * 100)}%` }),
     slider(t('scrim'), current.scrim, { min: 0, max: 0.85, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setScrim, format: (v) => `${Math.round(v * 100)}%` }),
     h('p', { style: { margin: '0 0 4px', color: 'var(--dsw-alias-label-tertiary)', fontSize: 11 } }, t('scrimHint')),
-    h('h3', { style: head }, `${t('wallpapers')} · ${THEMES.filter((x) => x.wallpaper).length}`),
+    h('h3', { style: head }, `${t('wallpapers')} Â· ${THEMES.filter((x) => x.wallpaper).length}`),
     h('div', { style: grid }, ...THEMES.filter((x) => x.wallpaper).map(tile)),
-    h('h3', { style: head }, `${t('colours')} · ${THEMES.filter((x) => !x.wallpaper).length}`),
+    h('h3', { style: head }, `${t('colours')} Â· ${THEMES.filter((x) => !x.wallpaper).length}`),
     h('div', { style: grid }, ...THEMES.filter((x) => !x.wallpaper).map(tile)))
   }
 
   // ---- the /theme palette: the picker, inside the composer, the way the reference does it ----------
   // Two ways in, one panel: the shell's own "/" popup can run the theme command (it closes, then the
-  // palette opens), or the prompt box itself carries "/theme". Inside it ← / → choose, Enter applies,
+  // palette opens), or the prompt box itself carries "/theme". Inside it â† / â†’ choose, Enter applies,
   // Esc closes. The field is the shell's, so the palette only reads its text and, while it is open,
   // takes those four keys; it writes back only to clear a "/theme" it put there itself.
   const EDITABLE = 'textarea, [contenteditable=true], [contenteditable=""], [role=textbox]'
@@ -754,7 +770,7 @@ export function apply(ctx) {
     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } },
       h('span', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, '/theme'),
       h('span', null, say('paletteTitle', 'ASCII wallpapers')),
-      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', '↵ apply · esc close'))),
+      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', 'â†µ apply Â· esc close'))),
     h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, lastPaint),
     h('div', { style: { display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
@@ -806,7 +822,7 @@ export function apply(ctx) {
         },
       },
       theme.id === settings.theme
-        ? h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-brand-primary)' } }, '●')
+        ? h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-brand-primary)' } }, 'â—')
         : null,
       theme.name)))),
     )
@@ -822,7 +838,7 @@ export function apply(ctx) {
 
     return h('button', {
       type: 'button',
-      title: `${theme?.name ?? label} — ${theme?.tagline ?? ''}`,
+      title: `${theme?.name ?? label} â€” ${theme?.tagline ?? ''}`,
       'aria-label': `${label}: ${theme?.name ?? ''}`,
       onClick: () => showPalette(true),
       style: {
@@ -842,7 +858,7 @@ export function apply(ctx) {
       },
     },
     h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, theme?.name ?? label),
-    h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-label-tertiary)' } }, '▾'))
+    h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-label-tertiary)' } }, 'â–¾'))
   }
 
   // One store per registration: the slot runtime creates its own instance from each handle.
@@ -921,3 +937,4 @@ export function apply(ctx) {
     }
   }, 'dsh-chat-themes: /theme command')
 }
+
