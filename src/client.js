@@ -392,7 +392,15 @@ export function apply(ctx) {
   // palette opens), or the prompt box itself carries "/theme". Inside it ← / → choose, Enter applies,
   // Esc closes. The field is the shell's, so the palette only reads its text and, while it is open,
   // takes those four keys; it writes back only to clear a "/theme" it put there itself.
-  const fieldOf = () => doc?.querySelector('textarea, [contenteditable=true]')
+  const EDITABLE = 'textarea, [contenteditable=true], [contenteditable=""], [role=textbox]'
+  const fieldOf = () => {
+    const found = doc?.querySelector(EDITABLE)
+
+    if (found) return found
+    const active = doc?.activeElement
+
+    return active && typeof active.closest === 'function' ? active.closest(EDITABLE) : undefined
+  }
   const textOf = (el) => (el?.value ?? el?.textContent ?? '').trim()
 
   const clearField = (el) => {
@@ -578,6 +586,8 @@ export function apply(ctx) {
   }
 
   // One store per registration: the slot runtime creates its own instance from each handle.
+  // `inject` is called with whatever props a slot carries: the Settings page gets the store's action
+  // binding (it has `sync`), while the composer slots get a session id. Only sync when it is actions.
   const slotEntry = (name, extra) => ({
     name,
     ...extra,
@@ -587,9 +597,11 @@ export function apply(ctx) {
       init: () => ({ settings: { ...settings } }),
       actions: { sync: (draft, next) => { draft.settings = { ...next } } },
     }),
-    inject: (actions) => {
-      boundActions.add(actions)
-      actions.sync(settings)
+    inject: (props) => {
+      if (typeof props?.sync === 'function') {
+        boundActions.add(props)
+        props.sync(settings)
+      }
 
       return bind()
     },

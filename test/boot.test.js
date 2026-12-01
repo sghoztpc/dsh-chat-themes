@@ -215,6 +215,22 @@ test('the readability layer is off until it is raised, then a see-through div ab
   assert.equal(calls.tokens.length, 1)
 })
 
+test('inject() survives both props a slot can hand it', () => {
+  // The Settings page gets the store's action binding; the composer slots get a session id. If the
+  // palette's inject only knew the first shape it threw while mounting and nothing appeared.
+  const { calls } = boot()
+
+  for (const slot of calls.slots) {
+    const fromSession = slot.def.inject('session-1')
+
+    assert.equal(typeof fromSession.setTheme, 'function', slot.name)
+    const actions = { sync: (next) => { actions.synced = next } }
+    const fromActions = slot.def.inject(actions)
+
+    assert.equal(typeof fromActions.setScrim, 'function', slot.name)
+  }
+})
+
 test('/theme is what opens the palette: a command row, and the typed form', () => {
   const { api, calls } = boot()
   const command = calls.commands.find((row) => row.name === 'theme')
