@@ -59,6 +59,14 @@ switched off, reduced motion — swaps straight away. The copy is a sibling of t
 with the same `z-index: -1`, so it never covers the app's chrome, and the scrim is put back on top of
 it.
 
+**The app chrome travels with it.** Tokens are applied in one frame, so without help every surface,
+label and border would jump to the new theme while the wallpaper was still wiping — which reads as
+"the theme switched, then something happened". For the length of a switch `html` carries
+`data-theme-wipe`, and `pageCss` puts a **700 ms colour transition on everything** (background, text,
+borders, outline, fill/stroke; transform and opacity stay at 150 ms so hovers are not frozen). The
+attribute goes away with the circle, and a switch that cuts the circle short puts it away at once.
+`FADE_MS` in `src/sites.js` is the knob; keep it below `REVEAL_MS`.
+
 Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
 (id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat
 themes** keeps the fine controls only: wallpaper on/off, **cell size** (12 / 14 / 18 / 22 px, and a

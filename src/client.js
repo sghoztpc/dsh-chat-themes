@@ -361,6 +361,8 @@ export function apply(ctx) {
     revealRaf = undefined
     revealEl?.remove()
     revealEl = undefined
+    // (the fade is for the length of a switch; once there is no switch, colours must not lag behind)
+    doc?.documentElement?.removeAttribute?.(WIPE_ATTR)
   }
 
   // a hole of radius r at x,y: transparent (masked out) inside, opaque (kept) outside
@@ -456,12 +458,18 @@ export function apply(ctx) {
     const started = globalThis.performance?.now?.() ?? 0
 
     // the only paint in the switch, and the only one that cannot be avoided: the new scene
+    // (the chrome travels to the new colours on the same clock instead of flipping in this frame;
+    // the attribute is removed with the circle, and its fade is a little shorter)
+    doc.documentElement?.setAttribute?.(WIPE_ATTR, '')
     revealing = true
     try {
       apply()
-    } finally {
+    } catch (error) {
       revealing = false
+      endReveal() // (a throw must not leave the transition override on the page)
+      throw error
     }
+    revealing = false
     doc.documentElement?.append(top)
     // (the scrim is a sibling with the same z-index, appended last on every paint: put it back on top
     // of the old frame, or a raised readability layer would be missing for the length of the circle)

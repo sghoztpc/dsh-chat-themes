@@ -424,6 +424,25 @@ test('the old wallpaper keeps moving under the circle instead of freezing', () =
   assert.ok(seen.text > before, 'the frame on top is a still: the scene stopped moving during the wipe')
 })
 
+test('the app chrome travels to the new colours instead of flipping in one frame', () => {
+  const { actions, doc, frames } = bootForReveal()
+  const root = doc.documentElement
+
+  assert.equal(root.hasAttribute('data-theme-wipe'), false, 'the fade was on before any switch')
+
+  actions.setTheme('aurora', { x: 10, y: 10 })
+  assert.equal(root.hasAttribute('data-theme-wipe'), true, 'the chrome would flip while the wallpaper wipes')
+
+  // (the rule itself has to be in the page, or the attribute does nothing)
+  const styles = doc.head.children.filter((el) => el.tagName === 'STYLE')
+
+  assert.match(styles[styles.length - 1]?.textContent ?? '', /html\[data-theme-wipe\] \*/)
+  assert.match(styles[styles.length - 1]?.textContent ?? '', /transition: background-color 700ms/)
+
+  frames.at(-1)(5000)
+  assert.equal(root.hasAttribute('data-theme-wipe'), false, 'the fade stayed on after the circle ended')
+})
+
 test('a switch that cuts the circle short puts the copy away instead of leaving it up', () => {
   const { actions, doc } = bootForReveal()
 
