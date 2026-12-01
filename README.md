@@ -50,6 +50,13 @@ in the box opens the same palette directly. A build with no `commandUi` service 
 Next to the send button there is also a **chip with the theme that is on** (`Moonlit ▾`), which
 opens the palette on a click.
 
+**Switching is a circle**, the reference's own move: the wallpaper you are on is copied, the new one
+is painted under it, and a growing circular hole in the copy takes it away in 460 ms, starting on the
+tile that was clicked (or the tile the keyboard cursor is on). A change with no second frame — a
+colour theme, Default, the wallpaper switched off, reduced motion — swaps straight away. The head of
+`src/client.js` has the three pieces (`revealTo`, `circleMask`, `originOf`); the copy is a sibling of
+the wallpaper canvas with the same `z-index: -1`, so it never covers the app's chrome.
+
 Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
 (id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat
 themes** keeps the fine controls only: wallpaper on/off, **cell size** (12 / 14 / 18 / 22 px, and a
@@ -69,7 +76,7 @@ Only one theme plugin at a time: this and any other plugin that sets `--dsw-*` t
 
 ```
 node tools/build.mjs                      # src/ -> lib/client.js
-node --test test/*.test.js                # 14 tests
+node --test test/*.test.js                # 29 tests
 node tools/preview.mjs                    # every wallpaper to .preview/wallpapers.png
 node tools/preview.mjs --only ha-long,aurora --width 900 --height 470 --cols 1 --cell 14
 ```

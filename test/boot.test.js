@@ -37,6 +37,7 @@ function canvasContext() {
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
     fillText() { seen.text += 1 },
+    drawImage() { seen.draws = (seen.draws ?? 0) + 1 },
   }
 }
 
@@ -56,9 +57,9 @@ function element(tag = 'div') {
     getAttribute(k) { return this.attributes[k] },
     removeAttribute(k) { delete this.attributes[k] },
     hasAttribute(k) { return k in this.attributes },
-    append(...kids) { this.children.push(...kids) },
-    prepend(...kids) { this.children.unshift(...kids) },
-    remove() {},
+    append(...kids) { for (const kid of kids) { kid.parent = this; this.children.push(kid) } },
+    prepend(...kids) { for (const kid of kids) { kid.parent = this; this.children.unshift(kid) } },
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter((kid) => kid !== this) },
     addEventListener() {},
     removeEventListener() {},
     querySelectorAll: () => [],
@@ -175,7 +176,7 @@ function boot({ settings } = {}) {
 
   api.apply(ctx)
 
-  return { api, ctx, calls, doc, storage }
+  return { api, ctx, calls, doc, storage, sandbox }
 }
 
 test('apply() mounts without throwing and registers the three slots', () => {
@@ -333,4 +334,79 @@ test('with the wallpaper switched off the theme is still coloured, but opaque', 
   const tokens = calls.tokens[0].tokens
 
   assert.doesNotMatch(tokens['--dsw-alias-bg-base'].dark, /^rgba/)
+})
+
+// ---- the circle: the reference grows the new wallpaper out of the tile you clicked -----------------
+
+/** Boot, then hand the reveal what it needs: the canvas that is on screen, and frames we can drive. */
+function bootForReveal(options) {
+  const booted = boot(options)
+  const actions = booted.calls.slots.find((slot) => slot.name === 'settings.section').def.inject({ sync() {} })
+  const wall = booted.doc.documentElement.children.find((el) => el.id === 'desktop-theme-wallpaper')
+  const frames = []
+
+  assert.ok(wall, 'no wallpaper canvas was painted')
+  // (the engine builds a fresh canvas per theme, so the reveal has to look the frame up every time)
+  booted.doc.getElementById = (id) => (id === 'desktop-theme-wallpaper' ? wall : null)
+  booted.sandbox.requestAnimationFrame = (fn) => {
+    frames.push(fn)
+
+    return frames.length
+  }
+
+  return { ...booted, actions, wall, frames }
+}
+
+const revealOf = (doc) => doc.documentElement.children.find((el) => el.id === 'dsh-chat-themes-reveal')
+
+test('a wallpaper switch grows the new scene out of the tile that was clicked', () => {
+  const { actions, doc, wall, frames } = bootForReveal()
+
+  actions.setTheme('aurora', { x: 120, y: 640 })
+  const copy = revealOf(doc)
+
+  assert.ok(copy, 'the old frame was not put on top, so the switch is still a hard cut')
+  assert.match(copy.style.cssText, /position:fixed/)
+  assert.match(copy.style.cssText, /pointer-events:none/)
+  assert.match(copy.style.cssText, /z-index:-1/)
+  // (the hole starts closed and is already in place before the copy is ever on screen)
+  assert.equal(copy.style.maskImage, 'radial-gradient(circle at 120px 640px, transparent 0px, #000 1px)')
+  // (it is the frame that was on screen, copied, not a second render)
+  assert.equal(copy.width, wall.width)
+
+  // half way through the circle has already most of the ray: it eases out rather than crawling
+  frames.at(-1)(230)
+  const opened = Number(/transparent ([\d.]+)px/.exec(copy.style.maskImage)[1])
+
+  assert.ok(opened > 0, 'the hole never opened')
+
+  // and the last frame takes the copy away again
+  frames.at(-1)(5000)
+  assert.equal(revealOf(doc), undefined, 'the copied frame stayed on screen')
+})
+
+test('a switch to a colour theme has no second frame, so it swaps straight away', () => {
+  const { actions, doc } = bootForReveal()
+
+  actions.setTheme('sakura')
+  assert.equal(revealOf(doc), undefined)
+})
+
+test('a switch that cuts the circle short puts the copy away instead of leaving it up', () => {
+  const { actions, doc } = bootForReveal()
+
+  actions.setTheme('aurora', { x: 300, y: 300 })
+  assert.ok(revealOf(doc), 'the circle never started, so the test proves nothing')
+
+  // a colour theme mid-circle: no second frame, so the copy must go now, not 460 ms from now
+  actions.setTheme('sakura')
+  assert.equal(revealOf(doc), undefined)
+})
+
+test('reduced motion never starts the circle', () => {
+  const { actions, doc, sandbox } = bootForReveal({ settings: { theme: 'moonlit' } })
+
+  sandbox.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+  actions.setTheme('aurora', { x: 10, y: 10 })
+  assert.equal(revealOf(doc), undefined)
 })
