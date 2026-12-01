@@ -70,7 +70,10 @@ const page = `<!doctype html>
     figure.append(caption)
     grid.append(figure)
   }
-  document.title = 'wallpapers: ' + api.THEMES.filter((t) => t.wallpaper).length
+  // The screenshot pass below asks the page how tall it is through the title, because the real height
+  // depends on which captions wrap to two lines and on the cell cap a scene asks for. Width is
+  // arithmetic (body padding + COLS columns + the gaps), the height is the body's own box.
+  document.title = 'wallpapers ' + shown.length + ' h' + Math.ceil(document.body.getBoundingClientRect().height)
 </script>
 `
 
@@ -96,11 +99,35 @@ if (!browser) {
 }
 
 const png = join(OUT, 'wallpapers.png')
-const rows = Math.max(1, Math.ceil((ONLY.length || 15) / COLS))
-const windowSize = `${COLS * W + 40},${rows * (H + 44) + 60}`
+const url = `file:///${html.replace(/\\/g, '/')}`
+const naturalWidth = 16 + (COLS * W + (COLS - 1) * 12) + 16
+
+// Ask the rendered page how tall it is (it reports through document.title) instead of guessing from
+// the theme count: a two-line caption and a scene's own cell cap both change the real box, and
+// guessing is what used to cut the last rows off the screenshot. Width is arithmetic, not measured:
+// the page below owns the padding (16), the gap (12) and the column width.
+const measure = () => {
+  try {
+    const dom = execFileSync(browser, [
+      '--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
+      `--window-size=${naturalWidth},900`, '--virtual-time-budget=4000', '--dump-dom', url,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    const m = /<title>wallpapers (\d+) h(\d+)<\/title>/.exec(dom)
+    const drawn = (dom.match(/<figure/g) ?? []).length
+
+    if (!m || Number(m[1]) !== drawn) return null
+
+    return { height: Number(m[2]), count: drawn }
+  } catch {
+    return null
+  }
+}
+
+const size = measure() ?? { height: Math.max(1, Math.ceil((ONLY.length || 24) / COLS)) * (H + 60) + 40 }
+const windowSize = `${naturalWidth},${size.height + 1}`
 
 execFileSync(browser, [
   '--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files',
-  `--window-size=${windowSize}`, '--virtual-time-budget=4000', `--screenshot=${png}`, `file:///${html.replace(/\\/g, '/')}`,
+  `--window-size=${windowSize}`, '--virtual-time-budget=4000', `--screenshot=${png}`, url,
 ], { stdio: 'pipe' })
-console.log(`wrote ${png}`)
+console.log(`wrote ${png} (${windowSize}${size.count ? `, ${size.count} wallpapers` : ''})`)
