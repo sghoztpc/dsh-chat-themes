@@ -1,4 +1,4 @@
-﻿// dsh-chat-themes, browser side. Bundled into lib/client.js by tools/build.mjs.
+// dsh-chat-themes, browser side. Bundled into lib/client.js by tools/build.mjs.
 //
 // A port of Aohkne/ai-chat-themes (MIT) to DeepSeek Harness. The engine, the scene kit and the
 // seventeen themes are the repo's own files, kept as they are under src/upstream/; this file is
