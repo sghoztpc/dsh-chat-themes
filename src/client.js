@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v17'
+const BUILD = 'v18'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'

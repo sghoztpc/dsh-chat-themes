@@ -284,7 +284,7 @@ test('/theme is what opens the palette: a command row, and the typed form', () =
   assert.equal(command.description(), 'paletteTitle')
 
   // (one thumbnail per wallpaper; the colour themes are picked under Settings)
-  assert.equal(api.PICKER_THEMES.length, 15)
+  assert.equal(api.PICKER_THEMES.length, 16)
   assert.equal(api.PICKER_THEMES.every((theme) => theme.wallpaper), true)
   for (const text of ['/theme', '/theme ', '/THEME', '/theme honu']) assert.equal(api.PICKER.test(text), true, text)
   for (const text of ['/themes', 'hello /theme', '/ theme', '']) assert.equal(api.PICKER.test(text), false, text)

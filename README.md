@@ -2,7 +2,7 @@
 
 [**Aohkne/ai-chat-themes**](https://github.com/Aohkne/ai-chat-themes) (MIT) for the DeepSeek Harness
 web UI: **12 live ASCII wallpapers** and **5 colour themes**, ported so the scene code is the repo's
-own, plus **3 sample themes** written for the harness.
+own, plus **4 sample themes** written for the harness.
 
 The wallpaper is a fixed `<canvas>` behind the app: a faint grid of cells, one character per cell,
 rounded tiles behind the letters, characters that re-roll over time, and objects built as ASCII-art
@@ -10,7 +10,7 @@ sprites in four shading steps with a glow. Each wallpaper carries its own sky gr
 
 | | |
 |---|---|
-| Wallpapers (15) | Moonlit, Clawd, Cloud Drift, Honu Lagoon, Koi Pond, Jellyfish, Lantern Night, Fireflies, Neon Rain, Sakura Dusk, Snow Cabin, Star Voyage — **and Ha Long, Aurora, Valve Radio (samples)** |
+| Wallpapers (16) | Moonlit, Clawd, Cloud Drift, Honu Lagoon, Koi Pond, Jellyfish, Lantern Night, Fireflies, Neon Rain, Sakura Dusk, Snow Cabin, Star Voyage — **and Ha Long, Aurora, Valve Radio, Paper Boats (samples)** |
 | Colour themes (5) | Sunset Cloud, Sakura, Terminal, Night Sea, Old Paper |
 | Default | hands the harness's own colours back |
 
@@ -36,7 +36,7 @@ Everything else is new, because the repo is a browser extension and this is a ha
   wallpaper needs, and `buildTokens()`, which turns a theme's palette into harness theme tokens.
 - `src/client.js` — what used to be the popup and the `chrome.storage` bridge: Settings → Chat
   themes, the ▦ panel, the colour tokens through `ctx.theme.overrideTokens`, the canvas lifecycle.
-- `src/themes-mine.js`, `src/scenes/{ha-long,aurora,valve-radio}.js` — the three samples.
+- `src/themes-mine.js`, `src/scenes/{ha-long,aurora,valve-radio,paper-boats}.js` — the four samples.
 - `tools/build.mjs` bundles `src/` into `lib/client.js` in one shared scope, the way the repo's own
   `tools/build.mjs` does, so the vendored files need no `import`/`export` rewrites.
 
@@ -95,7 +95,7 @@ Only one theme plugin at a time: this and any other plugin that sets `--dsw-*` t
 
 ```
 node tools/build.mjs                      # src/ -> lib/client.js
-node --test test/*.test.js                # 29 tests
+node --test test/*.test.js                # 35 tests
 node tools/preview.mjs                    # every wallpaper to .preview/wallpapers.png
 node tools/preview.mjs --only ha-long,aurora --width 900 --height 470 --cols 1 --cell 14
 ```
