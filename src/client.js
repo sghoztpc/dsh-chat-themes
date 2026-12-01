@@ -16,7 +16,7 @@ export const inject = ['slots', 'locale', 'theme']
 const SOURCE = 'dsh-chat-themes'
 // Shown in the palette's header line with the last paint result, so it is possible to tell which build
 // the running window actually loaded (a client bundle can outlive a refresh).
-const BUILD = 'v12'
+const BUILD = 'v13'
 const STORAGE_KEY = 'dsh-chat-themes:v1'
 const NS = 'dsh.chat-themes'
 const STYLE_ID = 'desktop-theme'
@@ -52,7 +52,7 @@ const en = {
   scrim: 'Readability layer',
   scrimHint: 'A see-through layer between the chat and the wallpaper. Raise it if text is hard to read.',
   paletteTitle: 'ASCII wallpapers',
-  paletteHint: '↵ apply · esc close',
+  paletteHint: 'â†µ apply Â· esc close',
   pickHint: 'Type /theme in the prompt box to pick one. Settings only holds the fine controls.',
 }
 
@@ -209,14 +209,14 @@ export function apply(ctx) {
       return `${String(el.tagName ?? '?').toLowerCase()}${name}`
     }).join(' > ')
 
-    return `canvas ${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : 'MISSING'} · tagged ${doc?.querySelectorAll?.('[data-wt-clear]')?.length ?? 0} · over ${top || '?'}`
+    return `canvas ${rect ? `${Math.round(rect.width)}x${Math.round(rect.height)}` : 'MISSING'} Â· tagged ${doc?.querySelectorAll?.('[data-wt-clear]')?.length ?? 0} Â· over ${top || '?'}`
   }
 
   /** Upstream's `paint()`: the wallpaper first, then the surfaces, then the colours and the CSS. */
   const paint = () => {
     try {
       paintNow()
-      lastPaint = `${themeOf()?.id ?? 'off'} · ${describeSurface()}`
+      lastPaint = `${themeOf()?.id ?? 'off'} Â· ${describeSurface()}`
     } catch (error) {
       lastPaint = `ERROR ${error?.message ?? String(error)}`
       throw error
@@ -549,19 +549,19 @@ export function apply(ctx) {
       h('button', { key: size, type: 'button', onClick: () => api.setCell(size), style: chip(current.cell === size), 'aria-pressed': current.cell === size }, `${size}px`))),
     h('div', { style: row }, t('motion'), ...[['smooth', 'smooth'], ['grid', 'grid']].map(([value, label]) =>
       h('button', { key: value, type: 'button', onClick: () => api.setMotion(value), style: chip(current.motion === value), 'aria-pressed': current.motion === value }, t(label)))),
-    slider(t('speed'), current.speed, { min: 0.5, max: 12, step: 0.5, disabled: !current.enabled || !current.wallpaper, onChange: api.setSpeed, format: (v) => `${v}×` }),
+    slider(t('speed'), current.speed, { min: 0.5, max: 12, step: 0.5, disabled: !current.enabled || !current.wallpaper, onChange: api.setSpeed, format: (v) => `${v}Ã—` }),
     slider(t('veil'), current.veil, { min: 0, max: 1, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setVeil, format: (v) => `${Math.round(v * 100)}%` }),
     slider(t('scrim'), current.scrim, { min: 0, max: 0.85, step: 0.05, disabled: !current.enabled || !current.wallpaper, onChange: api.setScrim, format: (v) => `${Math.round(v * 100)}%` }),
     h('p', { style: { margin: '0 0 4px', color: 'var(--dsw-alias-label-tertiary)', fontSize: 11 } }, t('scrimHint')),
-    h('h3', { style: head }, `${t('wallpapers')} · ${THEMES.filter((x) => x.wallpaper).length}`),
+    h('h3', { style: head }, `${t('wallpapers')} Â· ${THEMES.filter((x) => x.wallpaper).length}`),
     h('div', { style: grid }, ...THEMES.filter((x) => x.wallpaper).map(tile)),
-    h('h3', { style: head }, `${t('colours')} · ${THEMES.filter((x) => !x.wallpaper).length}`),
+    h('h3', { style: head }, `${t('colours')} Â· ${THEMES.filter((x) => !x.wallpaper).length}`),
     h('div', { style: grid }, ...THEMES.filter((x) => !x.wallpaper).map(tile)))
   }
 
   // ---- the /theme palette: the picker, inside the composer, the way the reference does it ----------
   // Two ways in, one panel: the shell's own "/" popup can run the theme command (it closes, then the
-  // palette opens), or the prompt box itself carries "/theme". Inside it ← / → choose, Enter applies,
+  // palette opens), or the prompt box itself carries "/theme". Inside it â† / â†’ choose, Enter applies,
   // Esc closes. The field is the shell's, so the palette only reads its text and, while it is open,
   // takes those four keys; it writes back only to clear a "/theme" it put there itself.
   const EDITABLE = 'textarea, [contenteditable=true], [contenteditable=""], [role=textbox]'
@@ -585,6 +585,7 @@ export function apply(ctx) {
   // One palette for the whole app: the command opens it, the component below listens.
   let paletteOpen = false
   let clickTrace = 'no clicks yet'
+  let keyTrace = 'no keys yet'
   const paletteListeners = new Set()
   const showPalette = (open) => {
     paletteOpen = open
@@ -615,7 +616,7 @@ export function apply(ctx) {
       : '?')
     const top = doc?.elementFromPoint?.(event.clientX, event.clientY)
 
-    clickTrace = `${name(event.target)}↦${name(top)}`
+    clickTrace = `${name(event.target)}â†¦${name(top)}`
     // (the palette element itself says whether it is open: the typed /theme route never goes through
     // showPalette(), so a flag would miss it)
     const palette = doc?.querySelector?.('[data-chat-themes-palette]')
@@ -683,8 +684,10 @@ export function apply(ctx) {
     // While it is open, the arrow keys walk the row and switch, Enter keeps and Esc closes.
     React.useEffect(() => {
       if (!open) return undefined
-      const el = fieldOf()
-      const target = el ?? globalThis
+      // Listened for on the document, not on the prompt box: the shell can swap the focused element
+      // under us (and the palette can be opened from the chip with the box never focused), which is how
+      // Enter and the arrow keys stopped arriving.
+      const target = doc ?? globalThis
       const close = () => {
         const field = fieldOf()
 
@@ -693,6 +696,8 @@ export function apply(ctx) {
         if (field && PICKER.test(textOf(field))) clearField(field)
       }
       const take = (event) => {
+        // (what the palette has seen, for when a key does nothing: shown in its header line)
+        keyTrace = `${event.key}@${String(doc?.activeElement?.tagName ?? '?').toLowerCase()}`
         // The arrows do not just move a ring: they switch the wallpaper as they walk the row, with the
         // same circle as a click, starting on the tile the cursor lands on. Enter then only means
         // "keep this one and close".
@@ -762,8 +767,8 @@ export function apply(ctx) {
     h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 } },
       h('span', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', color: 'var(--dsw-alias-label-secondary)' } }, '/theme'),
       h('span', null, say('paletteTitle', 'ASCII wallpapers')),
-      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', '↵ apply · esc close'))),
-    h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR|refused/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, `${BUILD} · #${picks} · ${clickTrace} · ${lastPaint}`),
+      h('span', { style: { marginLeft: 'auto', color: 'var(--dsw-alias-label-tertiary)' } }, say('paletteHint', 'â†µ apply Â· esc close'))),
+    h('div', { style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: 10, color: /ERROR|refused/.test(lastPaint) ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, `${BUILD} Â· #${picks} Â· ${keyTrace} Â· ${clickTrace} Â· ${lastPaint}`),
     h('div', { style: { display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 } },
       ...PICKER_THEMES.map((theme, index) => h('button', {
         key: theme.id,
@@ -809,7 +814,7 @@ export function apply(ctx) {
         },
       },
       theme.id === settings.theme
-        ? h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-brand-primary)' } }, '●')
+        ? h('span', { 'aria-hidden': true, style: { color: 'var(--dsw-alias-brand-primary)' } }, 'â—')
         : null,
       theme.name)))),
     )
@@ -825,7 +830,7 @@ export function apply(ctx) {
 
     return h('button', {
       type: 'button',
-      title: `${theme?.name ?? label} — ${theme?.tagline ?? ''}`,
+      title: `${theme?.name ?? label} â€” ${theme?.tagline ?? ''}`,
       'aria-label': `${label}: ${theme?.name ?? ''}`,
       onClick: () => showPalette(true),
       style: {
@@ -925,4 +930,5 @@ export function apply(ctx) {
     }
   }, 'dsh-chat-themes: /theme command')
 }
+
 
