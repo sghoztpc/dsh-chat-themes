@@ -1,7 +1,7 @@
 {
   "name": "dsh-chat-themes",
-  "version": "0.1.0",
-  "description": "Aohkne/ai-chat-themes for DeepSeek Harness: 12 live ASCII wallpapers and 5 colour themes through the theme token API, plus 3 sample themes written for the harness",
+  "version": "0.2.0",
+  "description": "Aohkne/ai-chat-themes for DeepSeek Harness: 12 live ASCII wallpapers and 5 colour themes through the theme token API, plus 12 sample themes written for the harness, and a studio in Settings",
   "private": true,
   "license": "MIT",
   "type": "module",

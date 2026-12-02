@@ -1,0 +1,737 @@
+/* The Chat themes settings page: a studio, not a list of checkboxes.
+ *
+ * Everything here reads the app's own tokens, because this page is painted by the theme that is on
+ * (buildTokens writes the whole palette on `*`), so a card is a card in every theme without knowing
+ * any colour. The only two fixed colours are the ones on top of a wallpaper frame, where no token can
+ * know what the scene looks like.
+ *
+ * Motion is one voice: 120 / 180 / 220 ms, cubic-bezier(.2, 0, 0, 1). Entrances decelerate, the only
+ * looping thing is the "live" dot (an ambient layer, 2.4 s), and everything stops under
+ * prefers-reduced-motion. Nothing here animates on a keyboard-pressed control except colour.
+ *
+ * Tools/preview.mjs renders this file with real markup, so the design can be looked at without
+ * launching the app.
+ */
+
+.ct-panel {
+  --ct-ease: cubic-bezier(.2, 0, 0, 1);
+  --ct-quick: 120ms;
+  --ct-base: 180ms;
+  --ct-slow: 220ms;
+  /* A settings page has to be read, so it is one sheet of its own: the app's surfaces are see-through
+     when a wallpaper is on, and a live ASCII scene showing between the cards reads as noise, not as
+     depth. `bg-overlay` is the theme's opaque surface (what menus and dialogs use). */
+  --ct-sheet: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2));
+  --ct-line: var(--dsw-alias-border-l2);
+  --ct-line-strong: var(--dsw-alias-border-l3);
+  --ct-surface: var(--dsw-alias-bg-layer-3);
+  --ct-surface-2: var(--dsw-alias-bg-layer-1);
+  --ct-ink: var(--dsw-alias-label-primary);
+  --ct-ink-2: var(--dsw-alias-label-secondary);
+  --ct-ink-3: var(--dsw-alias-label-tertiary);
+  --ct-accent: var(--dsw-alias-brand-primary);
+  --ct-on-accent: var(--dsw-alias-label-on-color, #fff);
+  --ct-hover: var(--dsw-alias-interactive-bg-hover);
+
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100%;
+  padding: 18px 22px 32px;
+  overflow: auto;
+  /* The wallpaper canvas is a fixed layer under the app; a settings page that is merely transparent
+     over it shows stray ASCII glyphs in the gaps between its cards. One opaque sheet on its own layer,
+     and the page is the only thing the eye has to read. (z-index 1 is inside the settings pane, so the
+     shell's own menus still sit above it.) */
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  background: var(--ct-sheet);
+  color: var(--ct-ink);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* ---- heading ---------------------------------------------------------------------------------- */
+
+.ct-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ct-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ct-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+}
+
+.ct-sub {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--ct-ink-3);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* ---- the stage: the theme that is on, live ---------------------------------------------------- */
+
+.ct-stage {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  min-height: 168px;
+  overflow: hidden;
+  border: 1px solid var(--ct-line);
+  border-radius: 14px;
+  background: var(--ct-surface);
+  transition: border-color var(--ct-base) var(--ct-ease);
+}
+
+.ct-stage[data-off="true"] {
+  border-style: dashed;
+  border-color: var(--ct-line-strong);
+}
+
+.ct-stage-canvas,
+.ct-stage-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.ct-stage-canvas {
+  object-fit: cover;
+}
+
+.ct-stage-fill {
+  /* a colour theme (or no theme): its own three colours, the same gradient its tile shows */
+  background: linear-gradient(135deg, var(--ct-fill-a, #1b1b1b), var(--ct-fill-b, #888) 55%, var(--ct-fill-c, #eee));
+}
+
+.ct-stage-shade {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 62%;
+  background: linear-gradient(to top, rgba(0, 0, 0, .64), rgba(0, 0, 0, .22) 52%, transparent);
+  pointer-events: none;
+}
+
+.ct-stage-top {
+  position: absolute;
+  inset: 12px 12px auto 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ct-stage-meta {
+  position: absolute;
+  inset: auto 16px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #fff;
+  /* (the frame's actions live at the top, so the name gets the full width and never collides)
+     the tagline is clamped: a long one must not eat the picture it is describing */
+  max-width: 52ch;
+}
+
+.ct-stage-name {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  line-height: 1.25;
+}
+
+.ct-stage-tag {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: .82;
+}
+
+.ct-stage-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding-bottom: 1px;
+}
+
+.ct-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px 4px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .46);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .01em;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.ct-live[data-live="false"] {
+  background: rgba(0, 0, 0, .32);
+  color: rgba(255, 255, 255, .78);
+}
+
+.ct-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #57d98a;
+  box-shadow: 0 0 0 0 rgba(87, 217, 138, .5);
+  animation: ct-breathe 2.4s var(--ct-ease) infinite;
+}
+
+.ct-live[data-live="false"] .ct-dot {
+  background: rgba(255, 255, 255, .55);
+  animation: none;
+}
+
+@keyframes ct-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(87, 217, 138, .45) }
+  50% { box-shadow: 0 0 0 5px rgba(87, 217, 138, 0) }
+}
+
+/* ---- buttons ---------------------------------------------------------------------------------- */
+
+.ct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--ct-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ct-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ct-quick) var(--ct-ease),
+    border-color var(--ct-quick) var(--ct-ease), transform var(--ct-quick) var(--ct-ease);
+}
+
+.ct-btn:hover {
+  background: var(--ct-hover);
+}
+
+.ct-btn:active {
+  transform: scale(.97);
+}
+
+.ct-btn--primary {
+  border-color: var(--ct-accent);
+  background: var(--ct-accent);
+  color: var(--ct-on-accent);
+}
+
+.ct-btn--primary:hover {
+  background: var(--ct-accent);
+  filter: brightness(1.06);
+}
+
+.ct-btn--glass {
+  border-color: rgba(255, 255, 255, .34);
+  background: rgba(0, 0, 0, .34);
+  color: #fff;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.ct-btn--glass:hover {
+  background: rgba(0, 0, 0, .5);
+}
+
+.ct-btn:focus-visible,
+.ct-switch:focus-visible,
+.ct-seg button:focus-visible,
+.ct-tile:focus-visible,
+.ct-search:focus-within {
+  outline: 2px solid var(--ct-accent);
+  outline-offset: 2px;
+}
+
+.ct-btn:disabled {
+  opacity: .5;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ---- cards and rows --------------------------------------------------------------------------- */
+
+.ct-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ct-line);
+  border-radius: 12px;
+  background: var(--ct-surface);
+  padding: 4px 14px;
+}
+
+.ct-card[data-dim="true"] {
+  opacity: .5;
+}
+
+.ct-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0 2px;
+}
+
+.ct-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--ct-ink-3);
+}
+
+.ct-card-note {
+  font-size: 11.5px;
+  color: var(--ct-ink-3);
+}
+
+.ct-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--ct-line);
+}
+
+.ct-row[data-first="true"] {
+  border-top: 0;
+}
+
+.ct-row[data-disabled="true"] {
+  opacity: .45;
+}
+
+.ct-row[data-disabled="true"] .ct-switch,
+.ct-row[data-disabled="true"] .ct-seg,
+.ct-row[data-disabled="true"] .ct-range {
+  pointer-events: none;
+}
+
+.ct-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ct-row-title {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.ct-row-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ct-ink-3);
+}
+
+.ct-row-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.ct-row--slide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.ct-row--slide .ct-row-text {
+  grid-column: 1;
+}
+
+.ct-row--slide .ct-slider {
+  grid-column: 1 / -1;
+}
+
+/* ---- switch ----------------------------------------------------------------------------------- */
+
+.ct-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--ct-line-strong);
+  border-radius: 999px;
+  background: var(--ct-surface-2);
+  cursor: pointer;
+  transition: background-color var(--ct-base) var(--ct-ease),
+    border-color var(--ct-base) var(--ct-ease);
+}
+
+.ct-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ct-ink-3);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  transition: transform var(--ct-base) var(--ct-ease),
+    background-color var(--ct-base) var(--ct-ease);
+}
+
+.ct-switch[aria-checked="true"] {
+  border-color: var(--ct-accent);
+  background: var(--ct-accent);
+}
+
+.ct-switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+  background: var(--ct-on-accent);
+}
+
+/* ---- segmented control ------------------------------------------------------------------------ */
+
+.ct-seg {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 2px;
+  border: 1px solid var(--ct-line);
+  border-radius: 9px;
+  background: var(--ct-surface-2);
+}
+
+.ct-seg-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--ct-count, 2));
+  border-radius: 7px;
+  background: var(--ct-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .16);
+  transition: transform var(--ct-base) var(--ct-ease);
+}
+
+.ct-seg button {
+  position: relative;
+  z-index: 1;
+  padding: 5px 11px;
+  border: 0;
+  background: none;
+  color: var(--ct-ink-3);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ct-base) var(--ct-ease);
+}
+
+.ct-seg button[aria-pressed="true"] {
+  color: var(--ct-ink);
+  font-weight: 600;
+}
+
+.ct-seg button:hover {
+  color: var(--ct-ink-2);
+}
+
+.ct-seg button:disabled {
+  cursor: default;
+}
+
+.ct-seg button:disabled:hover {
+  color: var(--ct-ink-3);
+}
+
+.ct-seg button[aria-pressed="true"]:disabled:hover {
+  color: var(--ct-ink);
+}
+
+/* ---- slider ----------------------------------------------------------------------------------- */
+
+.ct-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0 10px;
+}
+
+.ct-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+    var(--ct-accent) 0,
+    var(--ct-accent) var(--ct-fill, 50%),
+    var(--ct-line-strong) var(--ct-fill, 50%),
+    var(--ct-line-strong) 100%);
+  outline: none;
+  cursor: pointer;
+}
+
+.ct-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ct-surface);
+  border-radius: 50%;
+  background: var(--ct-ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  cursor: grab;
+  transition: transform var(--ct-quick) var(--ct-ease);
+}
+
+.ct-range::-webkit-slider-thumb:active {
+  transform: scale(1.18);
+  cursor: grabbing;
+}
+
+.ct-range:focus-visible {
+  outline: 2px solid var(--ct-accent);
+  outline-offset: 6px;
+}
+
+.ct-range:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.ct-value {
+  flex: none;
+  min-width: 46px;
+  text-align: right;
+  color: var(--ct-ink-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- gallery ---------------------------------------------------------------------------------- */
+
+.ct-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ct-gallery-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.ct-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--ct-line);
+  border-radius: 9px;
+  background: var(--ct-surface);
+  transition: border-color var(--ct-quick) var(--ct-ease);
+}
+
+.ct-search svg {
+  flex: none;
+  opacity: .55;
+}
+
+.ct-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--ct-ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.ct-search input::placeholder {
+  color: var(--ct-ink-3);
+}
+
+.ct-clear {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ct-surface-2);
+  color: var(--ct-ink-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ct-clear:hover {
+  background: var(--ct-hover);
+  color: var(--ct-ink);
+}
+
+.ct-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 10px;
+}
+
+.ct-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ct-line);
+  border-radius: 10px;
+  background: var(--ct-surface);
+  color: var(--ct-ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--ct-base) var(--ct-ease),
+    border-color var(--ct-base) var(--ct-ease),
+    box-shadow var(--ct-base) var(--ct-ease);
+}
+
+@media (hover: hover) {
+  .ct-tile:hover {
+    transform: translateY(-2px);
+    border-color: var(--ct-line-strong);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .18);
+  }
+}
+
+.ct-tile:active {
+  transform: translateY(0) scale(.995);
+}
+
+.ct-tile[aria-pressed="true"] {
+  border-color: var(--ct-accent);
+  box-shadow: 0 0 0 1.5px var(--ct-accent);
+  color: var(--ct-ink);
+}
+
+.ct-tile canvas,
+.ct-tile .ct-tile-fill {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--ct-fill-a, #1b1b1b);
+}
+
+.ct-tile .ct-tile-fill {
+  background: linear-gradient(135deg, var(--ct-fill-a, #1b1b1b), var(--ct-fill-b, #888) 55%, var(--ct-fill-c, #eee));
+}
+
+.ct-tile-name {
+  display: block;
+  padding: 6px 8px 7px;
+  font-size: 11.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ct-tile[aria-pressed="true"] .ct-tile-name {
+  font-weight: 600;
+}
+
+.ct-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ct-accent);
+  color: var(--ct-on-accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+  opacity: 0;
+  transform: scale(.6);
+  transition: opacity var(--ct-quick) var(--ct-ease),
+    transform var(--ct-base) var(--ct-ease);
+}
+
+.ct-check svg {
+  display: block;
+}
+
+.ct-tile[aria-pressed="true"] .ct-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.ct-empty {
+  padding: 22px 10px;
+  border: 1px dashed var(--ct-line-strong);
+  border-radius: 10px;
+  color: var(--ct-ink-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.ct-empty-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+/* ---- less motion ------------------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-panel *,
+  .ct-panel *::before,
+  .ct-panel *::after {
+    transition-duration: 1ms !important;
+    animation: none !important;
+  }
+
+  .ct-tile:hover {
+    transform: none;
+  }
+}

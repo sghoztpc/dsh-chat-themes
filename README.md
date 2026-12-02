@@ -113,12 +113,26 @@ an error red is not a theme colour. canto derives them from the accent with `col
 possible here if the states ever need to move with the theme.
 
 Slots: `conversation.input.overlay` (id `dsh-chat-themes-palette`) and `conversation.input.right`
-(id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more; **Settings → Chat
-themes** keeps the fine controls only: wallpaper on/off, **cell size** (12 / 14 / 18 / 22 px, and a
-scene may ask for a smaller maximum), **motion** (smooth, or cell by cell, which snaps objects to
-whole cells), **speed**, the **veil** band behind the prompt box, and the **readability layer**
-(below). Saved in this browser (`localStorage`, key `dsh-chat-themes:v1`). With reduced motion the
-wallpaper paints one still frame, the previews stay still, and the loop never starts.
+(id `dsh-chat-themes-chip`). There is no sidebar row and no main panel any more.
+
+**Settings → Chat themes** is a studio, not a list of checkboxes: a live frame of the theme that is on
+(with `Browse` and `Shuffle` in the frame), then three cards — *On this device* (chat themes, live
+wallpaper, circle reveal), *Wallpaper look* (**cell size** 12 / 14 / 18 / 22 px, and a scene may ask
+for a smaller maximum; **motion** smooth or cell by cell; **speed**; the **veil** band behind the
+prompt box) and *Readability* (the layer below) — then the gallery: a search field over the aliases
+("koi", "coffee", "crt"), the wallpapers, and the colour themes. A tile is a still frame that comes
+alive under the pointer; only the frame at the top and the tile under the pointer animate. Everything
+is saved in this browser (`localStorage`, key `dsh-chat-themes:v1`). With reduced motion the wallpaper
+paints one still frame, the previews stay still, and the loop never starts.
+
+The page's stylesheet is `src/panel.css` (`tools/build.mjs` pastes it into the bundle as `PANEL_CSS`),
+so it is the one file to edit for the look. It reads the app's tokens only — a card is a card in every
+theme — and it paints its own opaque sheet, because the app's surfaces are see-through while a
+wallpaper is on and stray ASCII in the gaps between cards is noise, not depth.
+
+![Settings → Chat themes: the studio, in the Cappuccino theme](docs/settings.png)
+
+*`node tools/preview-panel.mjs` renders this shot from the real bundle.*
 
 **The readability layer** is a see-through `<div id="dsh-chat-themes-scrim">` between the wallpaper and
 the app: same `z-index: -1` as the canvas, appended after it, filled with the theme's background at
@@ -134,12 +148,19 @@ node tools/build.mjs                      # src/ -> lib/client.js
 node --test test/*.test.js                # every test in test/
 node tools/preview.mjs                    # every wallpaper to .preview/wallpapers.png
 node tools/preview.mjs --only ha-long,aurora --width 900 --height 470 --cols 1 --cell 14
+node tools/preview-panel.mjs              # the Settings page to .preview/panel-{colour,live,off}.png
+node tools/preview-panel.mjs --states colour --height 1600 --suffix -tall   # the whole gallery
 ```
 
 `tools/preview.mjs` is the only way to know a scene looks right: the tests count characters, they
 cannot see them. It needs a Chrome or Edge (`CHROME_PATH` overrides the search). The image at the top
 of this README is a copy of that shot: re-run it and copy `.preview/wallpapers.png` to
 `docs/wallpapers.png` when a scene changes.
+
+`tools/preview-panel.mjs` does the same for the Settings page: it boots the real bundle against a
+small stand-in for React, mounts the real page and screenshots it at the size of the settings pane.
+It is a still renderer (no clicks, no state updates), so it is for looking at the page, not for
+testing it — `test/panel.test.js` is the part that checks the markup, the stylesheet and the copy.
 
 ## Credit
 
