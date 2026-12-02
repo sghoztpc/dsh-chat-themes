@@ -273,6 +273,20 @@ test('the colours are painted twice: as !important CSS and through the token API
   assert.equal(calls.tokens.length, 1)
 })
 
+test('the Windows caption band is handed back to the page, so the circle can cover it', () => {
+  // (minimise / maximise / close are OS-drawn over the page. The app keeps them in step with the
+  // theme by measuring a hidden probe and calling setTitleBarOverlay, which repaints natively and
+  // instantly. A transparent probe makes the app send a transparent overlay, so the layout frame's
+  // own strip -- which is in the view transition snapshot -- shows through.)
+  const { doc } = boot()
+  const styles = doc.head.children.filter((el) => el.tagName === 'STYLE')
+  const css = styles[styles.length - 1]?.textContent ?? ''
+
+  assert.match(css, /html\[data-windows-titlebar\] body > span\[style\*="--dsw-specific-sidebar-fill"\]/)
+  assert.match(css, /background-color:rgba\(0,0,0,0\.004\)!important/)
+  assert.match(css, /color:#6b7280!important/)
+})
+
 test('/theme is what opens the palette: a command row, and the typed form', () => {
   const { api, calls } = boot()
   const command = calls.commands.find((row) => row.name === 'theme')
