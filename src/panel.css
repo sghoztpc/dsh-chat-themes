@@ -36,9 +36,11 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  height: 100%;
+  /* The settings pane is the scroller. This page used to be a second one (`height:100%` plus its own
+     `overflow:auto`), so the pane grew a scrollbar and the page grew another beside it. min-height
+     keeps the sheet filling the pane when the content is short; scrolling belongs to the shell. */
+  min-height: 100%;
   padding: 18px 22px 32px;
-  overflow: auto;
   /* The wallpaper canvas is a fixed layer under the app; a settings page that is merely transparent
      over it shows stray ASCII glyphs in the gaps between its cards. One opaque sheet on its own layer,
      and the page is the only thing the eye has to read. (z-index 1 is inside the settings pane, so the
